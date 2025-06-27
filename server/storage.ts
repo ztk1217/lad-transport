@@ -6,6 +6,9 @@ import {
   orders,
   routes,
   trackingEvents,
+  freightPriceTables,
+  freightPrices,
+  freights,
   type User,
   type UpsertUser,
   type Customer,
@@ -21,6 +24,14 @@ import {
   type InsertRoute,
   type TrackingEvent,
   type InsertTrackingEvent,
+  type FreightPriceTable,
+  type InsertFreightPriceTable,
+  type FreightPrice,
+  type InsertFreightPrice,
+  type Freight,
+  type InsertFreight,
+  type FreightWithRelations,
+  type FreightPriceTableWithPrices,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, like, and, count, sql } from "drizzle-orm";
@@ -90,6 +101,29 @@ export interface IStorage {
   createDriversBulk(drivers: InsertDriver[]): Promise<Driver[]>;
   createVehiclesBulk(vehicles: InsertVehicle[]): Promise<Vehicle[]>;
   createOrdersBulk(orders: InsertOrder[]): Promise<Order[]>;
+
+  // Freight Price Table operations
+  getFreightPriceTables(): Promise<FreightPriceTable[]>;
+  getActiveFreightPriceTable(): Promise<FreightPriceTableWithPrices | null>;
+  createFreightPriceTable(table: InsertFreightPriceTable): Promise<FreightPriceTable>;
+  activateFreightPriceTable(id: number): Promise<void>;
+  importFreightPrices(tableId: number, prices: InsertFreightPrice[]): Promise<FreightPrice[]>;
+
+  // Freight operations  
+  getFreights(limit?: number, offset?: number): Promise<{
+    freights: FreightWithRelations[];
+    total: number;
+  }>;
+  getFreight(id: number): Promise<FreightWithRelations | undefined>;
+  createFreight(freight: InsertFreight): Promise<Freight>;
+  updateFreight(id: number, freight: Partial<InsertFreight>): Promise<Freight>;
+  deleteFreight(id: number): Promise<void>;
+
+  // Freight calculation
+  calculateFreightPrice(kilometers: number, vehicleType: string): Promise<{
+    pricePerKm: number;
+    totalValue: number;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -494,6 +528,243 @@ export class DatabaseStorage implements IStorage {
     }));
 
     return await db.insert(orders).values(ordersWithNumbers).returning();
+  }
+
+  // Freight Price Table operations
+  async getFreightPriceTables(): Promise<FreightPriceTable[]> {
+    return await db.select().from(freightPriceTables).orderBy(desc(freightPriceTables.createdAt));
+  }
+
+  async getActiveFreightPriceTable(): Promise<FreightPriceTableWithPrices | null> {
+    const [activeTable] = await db
+      .select()
+      .from(freightPriceTables)
+      .where(eq(freightPriceTables.isActive, true));
+
+    if (!activeTable) return null;
+
+    const prices = await db
+      .select()
+      .from(freightPrices)
+      .where(eq(freightPrices.tableId, activeTable.id))
+      .orderBy(freightPrices.kilometers);
+
+    return { ...activeTable, prices };
+  }
+
+  async createFreightPriceTable(tableData: InsertFreightPriceTable): Promise<FreightPriceTable> {
+    const [table] = await db.insert(freightPriceTables).values(tableData).returning();
+    return table;
+  }
+
+  async activateFreightPriceTable(id: number): Promise<void> {
+    // First deactivate all tables
+    await db.update(freightPriceTables).set({ isActive: false });
+    // Then activate the selected one
+    await db.update(freightPriceTables).set({ isActive: true }).where(eq(freightPriceTables.id, id));
+  }
+
+  async importFreightPrices(tableId: number, pricesData: InsertFreightPrice[]): Promise<FreightPrice[]> {
+    // Clear existing prices for this table
+    await db.delete(freightPrices).where(eq(freightPrices.tableId, tableId));
+    
+    // Insert new prices
+    const processedPrices = pricesData.map(price => ({
+      ...price,
+      tableId,
+      truckPrice: price.truckPrice ? price.truckPrice.toString() : null,
+      carreta22Price: price.carreta22Price ? price.carreta22Price.toString() : null,
+      carreta27Price: price.carreta27Price ? price.carreta27Price.toString() : null,
+    }));
+
+    return await db.insert(freightPrices).values(processedPrices as any).returning();
+  }
+
+  // Freight operations
+  async getFreights(limit = 50, offset = 0): Promise<{
+    freights: FreightWithRelations[];
+    total: number;
+  }> {
+    const freightsQuery = db
+      .select({
+        freight: freights,
+        driver: drivers,
+        vehicle: vehicles,
+      })
+      .from(freights)
+      .leftJoin(drivers, eq(freights.driverId, drivers.id))
+      .leftJoin(vehicles, eq(freights.vehicleId, vehicles.id))
+      .orderBy(desc(freights.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const countQuery = db.select({ count: count() }).from(freights);
+
+    const [freightsResult, countResult] = await Promise.all([freightsQuery, countQuery]);
+
+    const formattedFreights: FreightWithRelations[] = freightsResult.map(row => ({
+      ...row.freight,
+      driver: row.driver || undefined,
+      vehicle: row.vehicle || undefined,
+    }));
+
+    return {
+      freights: formattedFreights,
+      total: countResult[0].count,
+    };
+  }
+
+  async getFreight(id: number): Promise<FreightWithRelations | undefined> {
+    const [result] = await db
+      .select({
+        freight: freights,
+        driver: drivers,
+        vehicle: vehicles,
+      })
+      .from(freights)
+      .leftJoin(drivers, eq(freights.driverId, drivers.id))
+      .leftJoin(vehicles, eq(freights.vehicleId, vehicles.id))
+      .where(eq(freights.id, id));
+
+    if (!result) return undefined;
+
+    return {
+      ...result.freight,
+      driver: result.driver || undefined,
+      vehicle: result.vehicle || undefined,
+    };
+  }
+
+  async createFreight(freightData: InsertFreight): Promise<Freight> {
+    const freightNumber = `FRT-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
+    
+    const processedFreight: any = {
+      ...freightData,
+      freightNumber,
+      pricePerKm: freightData.pricePerKm ? freightData.pricePerKm.toString() : null,
+      totalValue: freightData.totalValue ? freightData.totalValue.toString() : null,
+    };
+
+    const [freight] = await db.insert(freights).values(processedFreight).returning();
+    return freight;
+  }
+
+  async updateFreight(id: number, freightData: Partial<InsertFreight>): Promise<Freight> {
+    const processedFreight: any = {
+      ...freightData,
+      updatedAt: new Date(),
+    };
+
+    if (freightData.pricePerKm !== undefined) {
+      processedFreight.pricePerKm = freightData.pricePerKm ? freightData.pricePerKm.toString() : null;
+    }
+    if (freightData.totalValue !== undefined) {
+      processedFreight.totalValue = freightData.totalValue ? freightData.totalValue.toString() : null;
+    }
+
+    const [freight] = await db
+      .update(freights)
+      .set(processedFreight)
+      .where(eq(freights.id, id))
+      .returning();
+
+    return freight;
+  }
+
+  async deleteFreight(id: number): Promise<void> {
+    await db.delete(freights).where(eq(freights.id, id));
+  }
+
+  // Freight calculation with specific business logic
+  async calculateFreightPrice(kilometers: number, vehicleType: string): Promise<{
+    pricePerKm: number;
+    totalValue: number;
+  }> {
+    const activeTable = await this.getActiveFreightPriceTable();
+    
+    if (!activeTable || !activeTable.prices || activeTable.prices.length === 0) {
+      throw new Error("Nenhuma tabela de preços ativa encontrada");
+    }
+
+    // Find the appropriate price range based on kilometers
+    let targetKilometers = kilometers;
+    
+    // Logic: up to 50km count 1 by 1, from 50km count 10 by 10
+    if (kilometers > 50) {
+      targetKilometers = Math.ceil((kilometers - 50) / 10) * 10 + 50;
+    }
+
+    // Find the price entry for the target kilometers
+    let priceEntry = activeTable.prices.find(p => p.kilometers === targetKilometers);
+    
+    // If exact match not found, find the next higher value
+    if (!priceEntry) {
+      priceEntry = activeTable.prices
+        .filter(p => p.kilometers >= targetKilometers)
+        .sort((a, b) => a.kilometers - b.kilometers)[0];
+    }
+
+    // If still no entry, use the highest available
+    if (!priceEntry) {
+      priceEntry = activeTable.prices[activeTable.prices.length - 1];
+    }
+
+    if (!priceEntry) {
+      throw new Error("Preço não encontrado para a distância especificada");
+    }
+
+    let pricePerKm: number;
+    
+    // Get price based on vehicle type
+    switch (vehicleType) {
+      case 'truck':
+        pricePerKm = parseFloat(priceEntry.truckPrice || '0');
+        break;
+      case 'carreta_22':
+        pricePerKm = parseFloat(priceEntry.carreta22Price || '0');
+        break;
+      case 'carreta_27':
+        pricePerKm = parseFloat(priceEntry.carreta27Price || '0');
+        break;
+      default:
+        throw new Error("Tipo de veículo inválido");
+    }
+
+    let totalValue: number;
+
+    if (kilometers <= 50) {
+      // For distances up to 50km, multiply by actual kilometers
+      totalValue = pricePerKm * kilometers;
+    } else {
+      // For distances over 50km, calculate base price for 50km plus additional
+      const basePrice50km = activeTable.prices.find(p => p.kilometers === 50);
+      if (!basePrice50km) throw new Error("Preço base para 50km não encontrado");
+      
+      let basePrice: number;
+      switch (vehicleType) {
+        case 'truck':
+          basePrice = parseFloat(basePrice50km.truckPrice || '0');
+          break;
+        case 'carreta_22':
+          basePrice = parseFloat(basePrice50km.carreta22Price || '0');
+          break;
+        case 'carreta_27':
+          basePrice = parseFloat(basePrice50km.carreta27Price || '0');
+          break;
+        default:
+          throw new Error("Tipo de veículo inválido");
+      }
+
+      const baseCost = basePrice * 50;
+      const extraKilometers = kilometers - 50;
+      const extraCost = pricePerKm * extraKilometers;
+      totalValue = baseCost + extraCost;
+    }
+
+    return {
+      pricePerKm,
+      totalValue,
+    };
   }
 }
 

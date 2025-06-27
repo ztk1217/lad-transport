@@ -1,0 +1,521 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest } from "@/lib/queryClient";
+import Header from "@/components/layout/header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Plus, Search, Truck, Calculator, MapPin, DollarSign } from "lucide-react";
+import { 
+  FreightWithRelations, 
+  Driver, 
+  Vehicle, 
+  insertFreightSchema 
+} from "@shared/schema";
+import { CURRENCY_FORMAT, DATE_FORMAT } from "@/lib/constants";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+
+const freightFormSchema = insertFreightSchema.extend({
+  kilometers: z.coerce.number().min(1, "Quilometragem deve ser maior que 0"),
+  freightDate: z.string().min(1, "Data do frete é obrigatória"),
+});
+
+type FreightFormData = z.infer<typeof freightFormSchema>;
+
+const VEHICLE_TYPES = [
+  { value: "truck", label: "Truck até 11,50m (18 cab)" },
+  { value: "carreta_22", label: "Carreta Gaiola (22 cab)" },
+  { value: "carreta_27", label: "Carreta Gaiola (27 cab)" },
+];
+
+export default function Freights() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [calculatedPrice, setCalculatedPrice] = useState<{
+    pricePerKm: number;
+    totalValue: number;
+  } | null>(null);
+  
+  const { toast } = useToast();
+  const { isAuthenticated, isLoading } = useAuth();
+  const queryClient = useQueryClient();
+
+  const form = useForm<FreightFormData>({
+    resolver: zodResolver(freightFormSchema),
+    defaultValues: {
+      driverId: undefined,
+      vehicleId: undefined,
+      vehicleType: "",
+      kilometers: 0,
+      origin: "",
+      destination: "",
+      freightDate: new Date().toISOString().split('T')[0],
+      status: "pending",
+      notes: "",
+    },
+  });
+
+  const watchedKilometers = form.watch("kilometers");
+  const watchedVehicleType = form.watch("vehicleType");
+
+  // Redirect to home if not authenticated
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      toast({
+        title: "Não autorizado",
+        description: "Você precisa estar logado. Redirecionando...",
+        variant: "destructive",
+      });
+      setTimeout(() => {
+        window.location.href = "/api/login";
+      }, 500);
+      return;
+    }
+  }, [isAuthenticated, isLoading, toast]);
+
+  const { data: freightsData, isLoading: freightsLoading } = useQuery({
+    queryKey: ["/api/freights", { search: searchQuery }],
+    retry: false,
+  });
+
+  const { data: drivers } = useQuery({
+    queryKey: ["/api/drivers"],
+    retry: false,
+  });
+
+  const { data: vehicles } = useQuery({
+    queryKey: ["/api/vehicles"],
+    retry: false,
+  });
+
+  // Calculate freight price when kilometers or vehicle type changes
+  const calculatePriceMutation = useMutation({
+    mutationFn: async ({ kilometers, vehicleType }: { kilometers: number; vehicleType: string }) => {
+      const response = await apiRequest("POST", "/api/freight/calculate", { kilometers, vehicleType });
+      return response;
+    },
+    onSuccess: (data) => {
+      setCalculatedPrice(data);
+      form.setValue("pricePerKm", data.pricePerKm);
+      form.setValue("totalValue", data.totalValue);
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro no cálculo",
+        description: "Falha ao calcular preço do frete: " + error.message,
+        variant: "destructive",
+      });
+      setCalculatedPrice(null);
+    },
+  });
+
+  // Auto-calculate when kilometers or vehicle type changes
+  useEffect(() => {
+    if (watchedKilometers > 0 && watchedVehicleType) {
+      calculatePriceMutation.mutate({
+        kilometers: watchedKilometers,
+        vehicleType: watchedVehicleType,
+      });
+    }
+  }, [watchedKilometers, watchedVehicleType]);
+
+  const createFreightMutation = useMutation({
+    mutationFn: async (data: FreightFormData) => {
+      await apiRequest("POST", "/api/freights", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
+      setShowCreateDialog(false);
+      form.reset();
+      setCalculatedPrice(null);
+      toast({
+        title: "Sucesso",
+        description: "Frete lançado com sucesso",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Não autorizado",
+          description: "Você foi desconectado. Fazendo login novamente...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Erro",
+        description: "Falha ao lançar frete",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (data: FreightFormData) => {
+    createFreightMutation.mutate(data);
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusConfig = {
+      pending: { label: "Pendente", className: "bg-yellow-100 text-yellow-800" },
+      in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-800" },
+      completed: { label: "Concluído", className: "bg-green-100 text-green-800" },
+      cancelled: { label: "Cancelado", className: "bg-red-100 text-red-800" },
+    };
+    
+    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.pending;
+    
+    return (
+      <Badge className={config.className}>
+        {config.label}
+      </Badge>
+    );
+  };
+
+  if (!isAuthenticated && !isLoading) {
+    return null; // Will redirect in useEffect
+  }
+
+  const freights = freightsData?.freights || [];
+
+  return (
+    <div className="container mx-auto p-6">
+      <Header
+        title="Gestão de Fretes"
+        subtitle="Controle diário de fretes com cálculo automático de preços"
+        actions={
+          <Button onClick={() => setShowCreateDialog(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Lançar Frete
+          </Button>
+        }
+      />
+
+      {/* Search and Filters */}
+      <Card className="mb-6">
+        <CardContent className="pt-6">
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                <Input
+                  placeholder="Buscar por motorista, origem, destino..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Freights Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Truck className="h-5 w-5" />
+            Fretes Lançados
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {freightsLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full" />
+              ))}
+            </div>
+          ) : freights.length === 0 ? (
+            <div className="text-center py-12">
+              <Truck className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-500 text-lg mb-2">
+                {searchQuery ? "Nenhum frete encontrado" : "Nenhum frete lançado"}
+              </p>
+              <p className="text-gray-400 text-sm mb-4">
+                {searchQuery 
+                  ? "Tente ajustar os termos de busca" 
+                  : "Comece lançando o primeiro frete do dia"
+                }
+              </p>
+              {!searchQuery && (
+                <Button onClick={() => setShowCreateDialog(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Lançar Primeiro Frete
+                </Button>
+              )}
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Número</TableHead>
+                  <TableHead>Motorista</TableHead>
+                  <TableHead>Veículo</TableHead>
+                  <TableHead>Tipo Veículo</TableHead>
+                  <TableHead>Rota</TableHead>
+                  <TableHead>Km</TableHead>
+                  <TableHead>Valor Total</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Data</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {freights.map((freight: FreightWithRelations) => (
+                  <TableRow key={freight.id}>
+                    <TableCell className="font-medium">{freight.freightNumber}</TableCell>
+                    <TableCell>{freight.driver?.name || "-"}</TableCell>
+                    <TableCell>{freight.vehicle?.licensePlate || "-"}</TableCell>
+                    <TableCell>
+                      {VEHICLE_TYPES.find(vt => vt.value === freight.vehicleType)?.label || freight.vehicleType}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 text-sm">
+                        <MapPin className="h-3 w-3" />
+                        {freight.origin} → {freight.destination}
+                      </div>
+                    </TableCell>
+                    <TableCell>{freight.kilometers} km</TableCell>
+                    <TableCell className="font-medium">
+                      {CURRENCY_FORMAT.format(parseFloat(freight.totalValue || '0'))}
+                    </TableCell>
+                    <TableCell>{getStatusBadge(freight.status)}</TableCell>
+                    <TableCell>
+                      {freight.freightDate ? DATE_FORMAT.format(new Date(freight.freightDate)) : "-"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Create Freight Dialog */}
+      <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Lançar Novo Frete</DialogTitle>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="driverId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Motorista</FormLabel>
+                      <Select onValueChange={(value) => field.onChange(parseInt(value))} value={field.value?.toString()}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o motorista" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {drivers?.map((driver: Driver) => (
+                            <SelectItem key={driver.id} value={driver.id.toString()}>
+                              {driver.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="vehicleId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Placa do Veículo</FormLabel>
+                      <Select onValueChange={(value) => field.onChange(parseInt(value))} value={field.value?.toString()}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o veículo" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {vehicles?.map((vehicle: Vehicle) => (
+                            <SelectItem key={vehicle.id} value={vehicle.id.toString()}>
+                              {vehicle.licensePlate} - {vehicle.model}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="vehicleType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Tipo de Veículo</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o tipo" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {VEHICLE_TYPES.map((type) => (
+                            <SelectItem key={type.value} value={type.value}>
+                              {type.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="kilometers"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Quilometragem</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="Ex: 150"
+                          {...field}
+                          onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="origin"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Origem</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Cidade de origem" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="destination"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Destino</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Cidade de destino" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="freightDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Data do Frete</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* Price Calculation Display */}
+              {calculatedPrice && (
+                <Card className="bg-green-50 border-green-200">
+                  <CardContent className="pt-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Calculator className="h-4 w-4 text-green-600" />
+                      <span className="font-medium text-green-800">Cálculo Automático</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="text-gray-600">Preço por Km:</span>
+                        <div className="font-medium text-green-800">
+                          {CURRENCY_FORMAT.format(calculatedPrice.pricePerKm)}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-gray-600">Valor Total:</span>
+                        <div className="font-bold text-green-800 text-lg">
+                          {CURRENCY_FORMAT.format(calculatedPrice.totalValue)}
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Observações</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Observações adicionais sobre o frete..." 
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="flex justify-end space-x-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setShowCreateDialog(false);
+                    form.reset();
+                    setCalculatedPrice(null);
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={createFreightMutation.isPending || !calculatedPrice}
+                >
+                  {createFreightMutation.isPending ? "Lançando..." : "Lançar Frete"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

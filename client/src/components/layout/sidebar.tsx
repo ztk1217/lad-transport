@@ -13,11 +13,15 @@ import {
   Building, 
   FolderInput, 
   ChartBar,
+  Calculator,
+  DollarSign,
   LogOut 
 } from "lucide-react";
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: BarChart3 },
+  { name: 'Lançar Fretes', href: '/freights', icon: Calculator },
+  { name: 'Tabelas de Preços', href: '/freight-prices', icon: DollarSign },
   { name: 'Pedidos', href: '/orders', icon: ClipboardList },
   { name: 'Rastreamento', href: '/tracking', icon: MapPin },
   { name: 'Rotas', href: '/routes', icon: Route },

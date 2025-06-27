@@ -138,6 +138,45 @@ export const trackingEvents = pgTable("tracking_events", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Freight price tables
+export const freightPriceTables = pgTable("freight_price_tables", {
+  id: serial("id").primaryKey(),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const freightPrices = pgTable("freight_prices", {
+  id: serial("id").primaryKey(),
+  tableId: integer("table_id").references(() => freightPriceTables.id),
+  kilometers: integer("kilometers").notNull(),
+  truckPrice: decimal("truck_price", { precision: 10, scale: 2 }),
+  carreta22Price: decimal("carreta_22_price", { precision: 10, scale: 2 }),
+  carreta27Price: decimal("carreta_27_price", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Freight orders - separate from regular orders
+export const freights = pgTable("freights", {
+  id: serial("id").primaryKey(),
+  freightNumber: varchar("freight_number").unique().notNull(),
+  driverId: integer("driver_id").references(() => drivers.id),
+  vehicleId: integer("vehicle_id").references(() => vehicles.id),
+  vehicleType: varchar("vehicle_type").notNull(), // truck, carreta_22, carreta_27
+  kilometers: integer("kilometers").notNull(),
+  pricePerKm: decimal("price_per_km", { precision: 10, scale: 2 }),
+  totalValue: decimal("total_value", { precision: 10, scale: 2 }),
+  origin: varchar("origin"),
+  destination: varchar("destination"),
+  freightDate: date("freight_date"),
+  status: varchar("status").default("pending"), // pending, in_progress, completed, cancelled
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Relations
 export const customersRelations = relations(customers, ({ many }) => ({
   orders: many(orders),
@@ -145,10 +184,12 @@ export const customersRelations = relations(customers, ({ many }) => ({
 
 export const driversRelations = relations(drivers, ({ many }) => ({
   orders: many(orders),
+  freights: many(freights),
 }));
 
 export const vehiclesRelations = relations(vehicles, ({ many }) => ({
   orders: many(orders),
+  freights: many(freights),
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
@@ -171,6 +212,28 @@ export const trackingEventsRelations = relations(trackingEvents, ({ one }) => ({
   order: one(orders, {
     fields: [trackingEvents.orderId],
     references: [orders.id],
+  }),
+}));
+
+export const freightPriceTablesRelations = relations(freightPriceTables, ({ many }) => ({
+  prices: many(freightPrices),
+}));
+
+export const freightPricesRelations = relations(freightPrices, ({ one }) => ({
+  table: one(freightPriceTables, {
+    fields: [freightPrices.tableId],
+    references: [freightPriceTables.id],
+  }),
+}));
+
+export const freightsRelations = relations(freights, ({ one }) => ({
+  driver: one(drivers, {
+    fields: [freights.driverId],
+    references: [drivers.id],
+  }),
+  vehicle: one(vehicles, {
+    fields: [freights.vehicleId],
+    references: [vehicles.id],
   }),
 }));
 
@@ -214,6 +277,24 @@ export const insertTrackingEventSchema = createInsertSchema(trackingEvents).omit
   createdAt: true,
 });
 
+export const insertFreightPriceTableSchema = createInsertSchema(freightPriceTables).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertFreightPriceSchema = createInsertSchema(freightPrices).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFreightSchema = createInsertSchema(freights).omit({
+  id: true,
+  freightNumber: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -229,6 +310,12 @@ export type Route = typeof routes.$inferSelect;
 export type InsertRoute = z.infer<typeof insertRouteSchema>;
 export type TrackingEvent = typeof trackingEvents.$inferSelect;
 export type InsertTrackingEvent = z.infer<typeof insertTrackingEventSchema>;
+export type FreightPriceTable = typeof freightPriceTables.$inferSelect;
+export type InsertFreightPriceTable = z.infer<typeof insertFreightPriceTableSchema>;
+export type FreightPrice = typeof freightPrices.$inferSelect;
+export type InsertFreightPrice = z.infer<typeof insertFreightPriceSchema>;
+export type Freight = typeof freights.$inferSelect;
+export type InsertFreight = z.infer<typeof insertFreightSchema>;
 
 // Order with relations type
 export type OrderWithRelations = Order & {
@@ -236,4 +323,15 @@ export type OrderWithRelations = Order & {
   driver?: Driver;
   vehicle?: Vehicle;
   trackingEvents?: TrackingEvent[];
+};
+
+// Freight with relations type
+export type FreightWithRelations = Freight & {
+  driver?: Driver;
+  vehicle?: Vehicle;
+};
+
+// Freight price table with prices
+export type FreightPriceTableWithPrices = FreightPriceTable & {
+  prices?: FreightPrice[];
 };

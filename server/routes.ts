@@ -10,6 +10,8 @@ import {
   insertOrderSchema,
   insertRouteSchema,
   insertTrackingEventSchema,
+  insertFreightPriceTableSchema,
+  insertFreightSchema,
 } from "@shared/schema";
 import { ExcelService } from "./services/excelService";
 import { FileService } from "./services/fileService";
@@ -407,6 +409,162 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error exporting data:", error);
       res.status(500).json({ message: "Failed to export data" });
+    }
+  });
+
+  // Freight Price Tables routes
+  app.get('/api/freight-price-tables', isAuthenticated, async (req, res) => {
+    try {
+      const tables = await storage.getFreightPriceTables();
+      res.json(tables);
+    } catch (error) {
+      console.error("Error fetching freight price tables:", error);
+      res.status(500).json({ message: "Failed to fetch freight price tables" });
+    }
+  });
+
+  app.get('/api/freight-price-tables/active', isAuthenticated, async (req, res) => {
+    try {
+      const activeTable = await storage.getActiveFreightPriceTable();
+      res.json(activeTable);
+    } catch (error) {
+      console.error("Error fetching active freight price table:", error);
+      res.status(500).json({ message: "Failed to fetch active freight price table" });
+    }
+  });
+
+  app.post('/api/freight-price-tables', isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertFreightPriceTableSchema.parse(req.body);
+      const table = await storage.createFreightPriceTable(validatedData);
+      res.status(201).json(table);
+    } catch (error) {
+      console.error("Error creating freight price table:", error);
+      res.status(500).json({ message: "Failed to create freight price table" });
+    }
+  });
+
+  app.post('/api/freight-price-tables/:id/activate', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.activateFreightPriceTable(id);
+      res.json({ message: "Freight price table activated successfully" });
+    } catch (error) {
+      console.error("Error activating freight price table:", error);
+      res.status(500).json({ message: "Failed to activate freight price table" });
+    }
+  });
+
+  // Import freight prices from Excel
+  app.post('/api/freight-price-tables/:id/import', isAuthenticated, upload.single('file'), async (req, res) => {
+    try {
+      const tableId = parseInt(req.params.id);
+      
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const excelService = new ExcelService();
+      const fileService = new FileService();
+
+      let pricesData: any[] = [];
+
+      if (req.file.mimetype.includes('excel') || req.file.mimetype.includes('spreadsheet') || req.file.originalname.endsWith('.xlsx') || req.file.originalname.endsWith('.xls')) {
+        pricesData = await excelService.parseFreightPricesFile(req.file.buffer);
+      } else {
+        return res.status(400).json({ message: "Unsupported file format. Please upload Excel files (.xlsx or .xls)" });
+      }
+
+      const prices = await storage.importFreightPrices(tableId, pricesData);
+      
+      res.json({
+        message: `${prices.length} preços importados com sucesso`,
+        imported: prices.length
+      });
+    } catch (error) {
+      console.error("Error importing freight prices:", error);
+      res.status(500).json({ message: "Failed to import freight prices: " + error });
+    }
+  });
+
+  // Freight calculation
+  app.post('/api/freight/calculate', isAuthenticated, async (req, res) => {
+    try {
+      const { kilometers, vehicleType } = req.body;
+      
+      if (!kilometers || !vehicleType) {
+        return res.status(400).json({ message: "Kilometers and vehicle type are required" });
+      }
+
+      const calculation = await storage.calculateFreightPrice(kilometers, vehicleType);
+      res.json(calculation);
+    } catch (error) {
+      console.error("Error calculating freight price:", error);
+      res.status(500).json({ message: "Failed to calculate freight price: " + error });
+    }
+  });
+
+  // Freight routes
+  app.get('/api/freights', isAuthenticated, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      const result = await storage.getFreights(limit, offset);
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching freights:", error);
+      res.status(500).json({ message: "Failed to fetch freights" });
+    }
+  });
+
+  app.get('/api/freights/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const freight = await storage.getFreight(id);
+      
+      if (!freight) {
+        return res.status(404).json({ message: "Freight not found" });
+      }
+      
+      res.json(freight);
+    } catch (error) {
+      console.error("Error fetching freight:", error);
+      res.status(500).json({ message: "Failed to fetch freight" });
+    }
+  });
+
+  app.post('/api/freights', isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertFreightSchema.parse(req.body);
+      const freight = await storage.createFreight(validatedData);
+      res.status(201).json(freight);
+    } catch (error) {
+      console.error("Error creating freight:", error);
+      res.status(500).json({ message: "Failed to create freight" });
+    }
+  });
+
+  app.patch('/api/freights/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertFreightSchema.partial().parse(req.body);
+      const freight = await storage.updateFreight(id, validatedData);
+      res.json(freight);
+    } catch (error) {
+      console.error("Error updating freight:", error);
+      res.status(500).json({ message: "Failed to update freight" });
+    }
+  });
+
+  app.delete('/api/freights/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteFreight(id);
+      res.json({ message: "Freight deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting freight:", error);
+      res.status(500).json({ message: "Failed to delete freight" });
     }
   });
 

@@ -305,4 +305,56 @@ export class ExcelService {
         return data;
     }
   }
+
+  async parseFreightPricesFile(buffer: Buffer): Promise<any[]> {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    
+    const worksheet = workbook.getWorksheet(1);
+    if (!worksheet) {
+      throw new Error('No worksheet found in Excel file');
+    }
+
+    const results: any[] = [];
+    
+    // Process data rows starting from row 2 (skipping header)
+    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
+      const row = worksheet.getRow(rowNumber);
+      
+      // Skip empty rows
+      if (!row.getCell(1).value) continue;
+      
+      const kilometers = this.parseNumericValue(row.getCell(1).value);
+      const truckPrice = this.parseNumericValue(row.getCell(2).value);
+      const carreta22Price = this.parseNumericValue(row.getCell(3).value);
+      const carreta27Price = this.parseNumericValue(row.getCell(4).value);
+      
+      if (kilometers && (truckPrice || carreta22Price || carreta27Price)) {
+        results.push({
+          kilometers,
+          truckPrice,
+          carreta22Price,
+          carreta27Price,
+        });
+      }
+    }
+
+    return results;
+  }
+
+  private parseNumericValue(value: any): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    
+    let stringValue = String(value);
+    
+    // Remove currency symbols and formatting
+    stringValue = stringValue
+      .replace(/R\$\s*/g, '')
+      .replace(/\./g, '')  // Remove thousands separator
+      .replace(/,/g, '.')  // Convert decimal comma to dot
+      .trim();
+    
+    const numericValue = parseFloat(stringValue);
+    return isNaN(numericValue) ? null : numericValue;
+  }
 }
