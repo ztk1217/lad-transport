@@ -22,7 +22,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 const vehicleFormSchema = insertVehicleSchema.extend({
-  year: z.number().min(1900, "Ano inválido").max(new Date().getFullYear() + 1, "Ano inválido"),
+  year: z.coerce.number().min(1900, "Ano inválido").max(new Date().getFullYear() + 1, "Ano inválido"),
+  capacity: z.coerce.number().min(0, "Capacidade deve ser positiva").optional(),
 });
 
 type VehicleFormData = z.infer<typeof vehicleFormSchema>;

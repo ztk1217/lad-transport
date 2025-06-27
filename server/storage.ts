@@ -205,14 +205,35 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
-    const [newVehicle] = await db.insert(vehicles).values(vehicle).returning();
+    const vehicleData: any = {
+      licensePlate: vehicle.licensePlate,
+      brand: vehicle.brand || null,
+      model: vehicle.model || null,
+      year: vehicle.year || null,
+      capacity: vehicle.capacity ? vehicle.capacity.toString() : null,
+      fuelType: vehicle.fuelType || null,
+      active: vehicle.active !== undefined ? vehicle.active : true,
+    };
+    const [newVehicle] = await db.insert(vehicles).values(vehicleData).returning();
     return newVehicle;
   }
 
   async updateVehicle(id: number, vehicle: Partial<InsertVehicle>): Promise<Vehicle> {
+    const vehicleData: any = {
+      updatedAt: new Date(),
+    };
+    
+    if (vehicle.licensePlate !== undefined) vehicleData.licensePlate = vehicle.licensePlate;
+    if (vehicle.brand !== undefined) vehicleData.brand = vehicle.brand;
+    if (vehicle.model !== undefined) vehicleData.model = vehicle.model;
+    if (vehicle.year !== undefined) vehicleData.year = vehicle.year;
+    if (vehicle.capacity !== undefined) vehicleData.capacity = vehicle.capacity ? vehicle.capacity.toString() : null;
+    if (vehicle.fuelType !== undefined) vehicleData.fuelType = vehicle.fuelType;
+    if (vehicle.active !== undefined) vehicleData.active = vehicle.active;
+
     const [updatedVehicle] = await db
       .update(vehicles)
-      .set({ ...vehicle, updatedAt: new Date() })
+      .set(vehicleData)
       .where(eq(vehicles.id, id))
       .returning();
     return updatedVehicle;
@@ -453,7 +474,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createVehiclesBulk(vehiclesData: InsertVehicle[]): Promise<Vehicle[]> {
-    return await db.insert(vehicles).values(vehiclesData).returning();
+    const processedVehicles: any[] = vehiclesData.map(vehicle => ({
+      licensePlate: vehicle.licensePlate,
+      brand: vehicle.brand || null,
+      model: vehicle.model || null,
+      year: vehicle.year || null,
+      capacity: vehicle.capacity ? vehicle.capacity.toString() : null,
+      fuelType: vehicle.fuelType || null,
+      active: vehicle.active !== undefined ? vehicle.active : true,
+    }));
+    return await db.insert(vehicles).values(processedVehicles).returning();
   }
 
   async createOrdersBulk(ordersData: InsertOrder[]): Promise<Order[]> {

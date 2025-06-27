@@ -191,6 +191,9 @@ export const insertVehicleSchema = createInsertSchema(vehicles).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  capacity: z.coerce.number().optional(),
+  year: z.coerce.number().optional(),
 });
 
 export const insertOrderSchema = createInsertSchema(orders).omit({
