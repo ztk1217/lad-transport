@@ -1,0 +1,236 @@
+import {
+  pgTable,
+  text,
+  varchar,
+  timestamp,
+  jsonb,
+  index,
+  serial,
+  integer,
+  decimal,
+  boolean,
+  date,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+import { relations } from "drizzle-orm";
+
+// Session storage table (mandatory for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (mandatory for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: varchar("role").default("operator"), // admin, operator, viewer
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Customers table
+export const customers = pgTable("customers", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  document: varchar("document", { length: 18 }), // CPF/CNPJ
+  email: varchar("email"),
+  phone: varchar("phone"),
+  address: text("address"),
+  city: varchar("city"),
+  state: varchar("state", { length: 2 }),
+  zipCode: varchar("zip_code", { length: 9 }),
+  active: boolean("active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Drivers table
+export const drivers = pgTable("drivers", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  document: varchar("document", { length: 14 }).notNull(), // CPF
+  licenseNumber: varchar("license_number").notNull(),
+  licenseCategory: varchar("license_category"),
+  phone: varchar("phone"),
+  email: varchar("email"),
+  address: text("address"),
+  city: varchar("city"),
+  state: varchar("state", { length: 2 }),
+  active: boolean("active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Vehicles table
+export const vehicles = pgTable("vehicles", {
+  id: serial("id").primaryKey(),
+  licensePlate: varchar("license_plate", { length: 8 }).notNull().unique(),
+  model: varchar("model"),
+  brand: varchar("brand"),
+  year: integer("year"),
+  capacity: decimal("capacity", { precision: 10, scale: 2 }),
+  fuelType: varchar("fuel_type"),
+  active: boolean("active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Orders table
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  orderNumber: varchar("order_number").notNull().unique(),
+  customerId: integer("customer_id").references(() => customers.id),
+  driverId: integer("driver_id").references(() => drivers.id),
+  vehicleId: integer("vehicle_id").references(() => vehicles.id),
+  originAddress: text("origin_address").notNull(),
+  originCity: varchar("origin_city"),
+  originState: varchar("origin_state", { length: 2 }),
+  destinationAddress: text("destination_address").notNull(),
+  destinationCity: varchar("destination_city"),
+  destinationState: varchar("destination_state", { length: 2 }),
+  distance: decimal("distance", { precision: 10, scale: 2 }),
+  value: decimal("value", { precision: 10, scale: 2 }),
+  status: varchar("status").default("pending"), // pending, in_transit, delivered, cancelled
+  pickupDate: date("pickup_date"),
+  deliveryDate: date("delivery_date"),
+  estimatedDelivery: timestamp("estimated_delivery"),
+  actualDelivery: timestamp("actual_delivery"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Routes table
+export const routes = pgTable("routes", {
+  id: serial("id").primaryKey(),
+  name: varchar("name").notNull(),
+  origin: varchar("origin").notNull(),
+  destination: varchar("destination").notNull(),
+  distance: decimal("distance", { precision: 10, scale: 2 }),
+  estimatedTime: integer("estimated_time"), // in minutes
+  tollCost: decimal("toll_cost", { precision: 10, scale: 2 }),
+  fuelCost: decimal("fuel_cost", { precision: 10, scale: 2 }),
+  active: boolean("active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Tracking events table
+export const trackingEvents = pgTable("tracking_events", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => orders.id),
+  eventType: varchar("event_type").notNull(), // pickup, transit, delivery, delay
+  description: text("description"),
+  location: varchar("location"),
+  latitude: decimal("latitude", { precision: 10, scale: 8 }),
+  longitude: decimal("longitude", { precision: 11, scale: 8 }),
+  timestamp: timestamp("timestamp").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Relations
+export const customersRelations = relations(customers, ({ many }) => ({
+  orders: many(orders),
+}));
+
+export const driversRelations = relations(drivers, ({ many }) => ({
+  orders: many(orders),
+}));
+
+export const vehiclesRelations = relations(vehicles, ({ many }) => ({
+  orders: many(orders),
+}));
+
+export const ordersRelations = relations(orders, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [orders.customerId],
+    references: [customers.id],
+  }),
+  driver: one(drivers, {
+    fields: [orders.driverId],
+    references: [drivers.id],
+  }),
+  vehicle: one(vehicles, {
+    fields: [orders.vehicleId],
+    references: [vehicles.id],
+  }),
+  trackingEvents: many(trackingEvents),
+}));
+
+export const trackingEventsRelations = relations(trackingEvents, ({ one }) => ({
+  order: one(orders, {
+    fields: [trackingEvents.orderId],
+    references: [orders.id],
+  }),
+}));
+
+// Insert schemas
+export const insertCustomerSchema = createInsertSchema(customers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertDriverSchema = createInsertSchema(drivers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertVehicleSchema = createInsertSchema(vehicles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertOrderSchema = createInsertSchema(orders).omit({
+  id: true,
+  orderNumber: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertRouteSchema = createInsertSchema(routes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTrackingEventSchema = createInsertSchema(trackingEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Types
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
+export type Driver = typeof drivers.$inferSelect;
+export type InsertDriver = z.infer<typeof insertDriverSchema>;
+export type Vehicle = typeof vehicles.$inferSelect;
+export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
+export type Order = typeof orders.$inferSelect;
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type Route = typeof routes.$inferSelect;
+export type InsertRoute = z.infer<typeof insertRouteSchema>;
+export type TrackingEvent = typeof trackingEvents.$inferSelect;
+export type InsertTrackingEvent = z.infer<typeof insertTrackingEventSchema>;
+
+// Order with relations type
+export type OrderWithRelations = Order & {
+  customer?: Customer;
+  driver?: Driver;
+  vehicle?: Vehicle;
+  trackingEvents?: TrackingEvent[];
+};

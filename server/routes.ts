@@ -1,0 +1,415 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import multer from "multer";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import {
+  insertCustomerSchema,
+  insertDriverSchema,
+  insertVehicleSchema,
+  insertOrderSchema,
+  insertRouteSchema,
+  insertTrackingEventSchema,
+} from "@shared/schema";
+import { ExcelService } from "./services/excelService";
+import { FileService } from "./services/fileService";
+
+const upload = multer({ 
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Dashboard KPIs
+  app.get("/api/dashboard/kpis", isAuthenticated, async (req, res) => {
+    try {
+      const kpis = await storage.getDashboardKPIs();
+      res.json(kpis);
+    } catch (error) {
+      console.error("Error fetching KPIs:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard KPIs" });
+    }
+  });
+
+  // Customer routes
+  app.get("/api/customers", isAuthenticated, async (req, res) => {
+    try {
+      const { search } = req.query;
+      let customers;
+      
+      if (search) {
+        customers = await storage.searchCustomers(search as string);
+      } else {
+        customers = await storage.getCustomers();
+      }
+      
+      res.json(customers);
+    } catch (error) {
+      console.error("Error fetching customers:", error);
+      res.status(500).json({ message: "Failed to fetch customers" });
+    }
+  });
+
+  app.get("/api/customers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const customer = await storage.getCustomer(id);
+      
+      if (!customer) {
+        return res.status(404).json({ message: "Customer not found" });
+      }
+      
+      res.json(customer);
+    } catch (error) {
+      console.error("Error fetching customer:", error);
+      res.status(500).json({ message: "Failed to fetch customer" });
+    }
+  });
+
+  app.post("/api/customers", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertCustomerSchema.parse(req.body);
+      const customer = await storage.createCustomer(validatedData);
+      res.status(201).json(customer);
+    } catch (error) {
+      console.error("Error creating customer:", error);
+      res.status(400).json({ message: "Invalid customer data" });
+    }
+  });
+
+  app.put("/api/customers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertCustomerSchema.partial().parse(req.body);
+      const customer = await storage.updateCustomer(id, validatedData);
+      res.json(customer);
+    } catch (error) {
+      console.error("Error updating customer:", error);
+      res.status(400).json({ message: "Invalid customer data" });
+    }
+  });
+
+  app.delete("/api/customers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCustomer(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting customer:", error);
+      res.status(500).json({ message: "Failed to delete customer" });
+    }
+  });
+
+  // Driver routes
+  app.get("/api/drivers", isAuthenticated, async (req, res) => {
+    try {
+      const { search } = req.query;
+      let drivers;
+      
+      if (search) {
+        drivers = await storage.searchDrivers(search as string);
+      } else {
+        drivers = await storage.getDrivers();
+      }
+      
+      res.json(drivers);
+    } catch (error) {
+      console.error("Error fetching drivers:", error);
+      res.status(500).json({ message: "Failed to fetch drivers" });
+    }
+  });
+
+  app.post("/api/drivers", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertDriverSchema.parse(req.body);
+      const driver = await storage.createDriver(validatedData);
+      res.status(201).json(driver);
+    } catch (error) {
+      console.error("Error creating driver:", error);
+      res.status(400).json({ message: "Invalid driver data" });
+    }
+  });
+
+  app.put("/api/drivers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertDriverSchema.partial().parse(req.body);
+      const driver = await storage.updateDriver(id, validatedData);
+      res.json(driver);
+    } catch (error) {
+      console.error("Error updating driver:", error);
+      res.status(400).json({ message: "Invalid driver data" });
+    }
+  });
+
+  // Vehicle routes
+  app.get("/api/vehicles", isAuthenticated, async (req, res) => {
+    try {
+      const { search } = req.query;
+      let vehicles;
+      
+      if (search) {
+        vehicles = await storage.searchVehicles(search as string);
+      } else {
+        vehicles = await storage.getVehicles();
+      }
+      
+      res.json(vehicles);
+    } catch (error) {
+      console.error("Error fetching vehicles:", error);
+      res.status(500).json({ message: "Failed to fetch vehicles" });
+    }
+  });
+
+  app.post("/api/vehicles", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertVehicleSchema.parse(req.body);
+      const vehicle = await storage.createVehicle(validatedData);
+      res.status(201).json(vehicle);
+    } catch (error) {
+      console.error("Error creating vehicle:", error);
+      res.status(400).json({ message: "Invalid vehicle data" });
+    }
+  });
+
+  // Order routes
+  app.get("/api/orders", isAuthenticated, async (req, res) => {
+    try {
+      const { page = "1", limit = "50", search, status } = req.query;
+      const pageNum = parseInt(page as string);
+      const limitNum = parseInt(limit as string);
+      const offset = (pageNum - 1) * limitNum;
+
+      let result;
+      
+      if (search) {
+        const orders = await storage.searchOrders(search as string);
+        result = { orders, total: orders.length };
+      } else if (status) {
+        const orders = await storage.getOrdersByStatus(status as string);
+        result = { orders, total: orders.length };
+      } else {
+        result = await storage.getOrders(limitNum, offset);
+      }
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching orders:", error);
+      res.status(500).json({ message: "Failed to fetch orders" });
+    }
+  });
+
+  app.get("/api/orders/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const order = await storage.getOrder(id);
+      
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      
+      res.json(order);
+    } catch (error) {
+      console.error("Error fetching order:", error);
+      res.status(500).json({ message: "Failed to fetch order" });
+    }
+  });
+
+  app.post("/api/orders", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertOrderSchema.parse(req.body);
+      const order = await storage.createOrder(validatedData);
+      res.status(201).json(order);
+    } catch (error) {
+      console.error("Error creating order:", error);
+      res.status(400).json({ message: "Invalid order data" });
+    }
+  });
+
+  app.put("/api/orders/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertOrderSchema.partial().parse(req.body);
+      const order = await storage.updateOrder(id, validatedData);
+      res.json(order);
+    } catch (error) {
+      console.error("Error updating order:", error);
+      res.status(400).json({ message: "Invalid order data" });
+    }
+  });
+
+  // Route management routes
+  app.get("/api/routes", isAuthenticated, async (req, res) => {
+    try {
+      const routes = await storage.getRoutes();
+      res.json(routes);
+    } catch (error) {
+      console.error("Error fetching routes:", error);
+      res.status(500).json({ message: "Failed to fetch routes" });
+    }
+  });
+
+  app.post("/api/routes", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertRouteSchema.parse(req.body);
+      const route = await storage.createRoute(validatedData);
+      res.status(201).json(route);
+    } catch (error) {
+      console.error("Error creating route:", error);
+      res.status(400).json({ message: "Invalid route data" });
+    }
+  });
+
+  // Tracking routes
+  app.get("/api/tracking/:orderId", isAuthenticated, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const events = await storage.getTrackingEvents(orderId);
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching tracking events:", error);
+      res.status(500).json({ message: "Failed to fetch tracking events" });
+    }
+  });
+
+  app.post("/api/tracking", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertTrackingEventSchema.parse(req.body);
+      const event = await storage.createTrackingEvent(validatedData);
+      res.status(201).json(event);
+    } catch (error) {
+      console.error("Error creating tracking event:", error);
+      res.status(400).json({ message: "Invalid tracking event data" });
+    }
+  });
+
+  // File import routes
+  app.post("/api/import/:type", isAuthenticated, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const { type } = req.params;
+      const fileService = new FileService();
+      const excelService = new ExcelService();
+
+      // Validate file type
+      if (!fileService.isValidFile(req.file)) {
+        return res.status(400).json({ message: "Invalid file type. Only .xlsx and .csv files are allowed." });
+      }
+
+      let data;
+      let result;
+
+      // Parse file based on type
+      if (req.file.mimetype.includes('excel') || req.file.mimetype.includes('spreadsheet')) {
+        data = await excelService.parseExcelFile(req.file.buffer, type);
+      } else {
+        data = await fileService.parseCSVFile(req.file.buffer, type);
+      }
+
+      // Import data based on type
+      switch (type) {
+        case 'customers':
+          const validatedCustomers = data.map((item: any) => insertCustomerSchema.parse(item));
+          result = await storage.createCustomersBulk(validatedCustomers);
+          break;
+        case 'drivers':
+          const validatedDrivers = data.map((item: any) => insertDriverSchema.parse(item));
+          result = await storage.createDriversBulk(validatedDrivers);
+          break;
+        case 'vehicles':
+          const validatedVehicles = data.map((item: any) => insertVehicleSchema.parse(item));
+          result = await storage.createVehiclesBulk(validatedVehicles);
+          break;
+        case 'orders':
+          const validatedOrders = data.map((item: any) => insertOrderSchema.parse(item));
+          result = await storage.createOrdersBulk(validatedOrders);
+          break;
+        default:
+          return res.status(400).json({ message: "Invalid import type" });
+      }
+
+      res.json({
+        message: `Successfully imported ${result.length} ${type}`,
+        imported: result.length,
+        data: result
+      });
+    } catch (error) {
+      console.error("Error importing data:", error);
+      res.status(400).json({ message: "Failed to import data. Please check your file format." });
+    }
+  });
+
+  // Download template routes
+  app.get("/api/templates/:type", isAuthenticated, async (req, res) => {
+    try {
+      const { type } = req.params;
+      const excelService = new ExcelService();
+      
+      const buffer = await excelService.generateTemplate(type);
+      
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${type}_template.xlsx"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error generating template:", error);
+      res.status(500).json({ message: "Failed to generate template" });
+    }
+  });
+
+  // Export data routes
+  app.get("/api/export/:type", isAuthenticated, async (req, res) => {
+    try {
+      const { type } = req.params;
+      const excelService = new ExcelService();
+      
+      let data;
+      switch (type) {
+        case 'customers':
+          data = await storage.getCustomers();
+          break;
+        case 'drivers':
+          data = await storage.getDrivers();
+          break;
+        case 'vehicles':
+          data = await storage.getVehicles();
+          break;
+        case 'orders':
+          const { orders } = await storage.getOrders(1000, 0); // Export up to 1000 orders
+          data = orders;
+          break;
+        default:
+          return res.status(400).json({ message: "Invalid export type" });
+      }
+      
+      const buffer = await excelService.exportData(type, data);
+      
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${type}_export.xlsx"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting data:", error);
+      res.status(500).json({ message: "Failed to export data" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

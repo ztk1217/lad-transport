@@ -1,0 +1,131 @@
+# LAD Transport Management System
+
+## Overview
+This is a comprehensive transportation management system built with a modern full-stack architecture. The application provides fleet management, order tracking, route optimization, and customer relationship management for transportation companies. It features a React frontend with TypeScript, Express.js backend, PostgreSQL database with Drizzle ORM, and integrated Replit authentication.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Build Tool**: Vite for fast development and optimized builds
+- **Styling**: Tailwind CSS with shadcn/ui component library
+- **Router**: Wouter for lightweight client-side routing
+- **State Management**: TanStack Query for server state management
+- **Form Handling**: React Hook Form with Zod validation
+- **UI Components**: Radix UI primitives with custom styling
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js framework
+- **Language**: TypeScript with ES modules
+- **Database**: PostgreSQL with Neon serverless driver
+- **ORM**: Drizzle ORM for type-safe database operations
+- **Authentication**: Replit Auth with OpenID Connect
+- **Session Management**: PostgreSQL-backed sessions with connect-pg-simple
+- **File Processing**: Multer for file uploads, ExcelJS for Excel parsing
+
+### Database Schema
+The system manages six core entities:
+- **Users**: Authentication and role-based access (admin, operator, viewer)
+- **Customers**: Client information with contact details and addresses
+- **Drivers**: Driver profiles with license information
+- **Vehicles**: Fleet management with capacity and fuel type tracking
+- **Orders**: Transportation requests with status tracking
+- **Routes**: Predefined routes with cost calculations
+- **Tracking Events**: Real-time location and status updates
+
+## Key Components
+
+### Authentication System
+- Replit OAuth integration for secure user authentication
+- Role-based access control with three user levels
+- Session persistence using PostgreSQL storage
+- Automatic session refresh and unauthorized request handling
+
+### Order Management
+- Complete order lifecycle management from creation to delivery
+- Status tracking (pending, in transit, delivered, cancelled)
+- Customer, driver, and vehicle assignment
+- Real-time tracking capabilities
+
+### Fleet Management
+- Vehicle registration and capacity management
+- Driver profile management with license validation
+- Route planning with cost estimation
+- Performance tracking and reporting
+
+### Data Import System
+- Excel and CSV file processing for bulk data imports
+- Template generation for standardized data entry
+- Validation and error handling for imported data
+- Support for customers, drivers, vehicles, and orders
+
+### Dashboard and Analytics
+- Key performance indicators (KPIs) overview
+- Performance charts and metrics
+- Real-time order status monitoring
+- Financial reporting capabilities
+
+## Data Flow
+
+### Request Processing
+1. Client requests authenticated through Replit Auth middleware
+2. Route handlers validate user permissions and input data
+3. Database operations performed through Drizzle ORM
+4. Responses formatted and returned with error handling
+
+### File Upload Processing
+1. Files uploaded via Multer to memory storage
+2. ExcelJS or CSV parser processes file content
+3. Data validation against schema definitions
+4. Batch insertion into database with transaction support
+
+### Real-time Updates
+- Query invalidation triggers automatic UI updates
+- Optimistic updates for immediate user feedback
+- Error boundaries handle failed operations gracefully
+
+## External Dependencies
+
+### Core Framework Dependencies
+- React ecosystem (React, React DOM, React Hook Form)
+- Express.js with middleware (session, multer, CORS)
+- Database (Drizzle ORM, Neon PostgreSQL driver)
+- Authentication (Passport.js, OpenID Client)
+
+### UI and Styling
+- Tailwind CSS for utility-first styling
+- Radix UI for accessible component primitives
+- Lucide React for consistent iconography
+- shadcn/ui for pre-built component patterns
+
+### Development Tools
+- TypeScript for type safety
+- Vite for development server and building
+- ESBuild for server-side bundling
+- Replit-specific development plugins
+
+## Deployment Strategy
+
+### Development Environment
+- Vite development server with hot module replacement
+- Express server with automatic restart on changes
+- Database migrations through Drizzle Kit
+- Replit integration for seamless development experience
+
+### Production Build Process
+1. Frontend built with Vite to optimized static assets
+2. Backend bundled with ESBuild for Node.js deployment
+3. Database schema deployed via Drizzle migrations
+4. Environment variables configured for production services
+
+### Database Management
+- Schema versioning through Drizzle Kit migrations
+- Connection pooling for scalable database access
+- Backup and restore procedures for data protection
+- Performance monitoring and optimization
+
+## Changelog
+- June 27, 2025. Initial setup
+
+## User Preferences
+Preferred communication style: Simple, everyday language.
