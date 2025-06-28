@@ -1,4 +1,4 @@
-import * as ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 
 export class ExcelService {
   async parseExcelFile(buffer: Buffer, type: string): Promise<any[]> {
@@ -307,52 +307,125 @@ export class ExcelService {
   }
 
   async parseFreightPricesFile(buffer: Buffer): Promise<any[]> {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer);
-    
-    const worksheet = workbook.getWorksheet(1);
-    if (!worksheet) {
-      throw new Error('No worksheet found in Excel file');
-    }
-
-    const results: any[] = [];
-    
-    // Process data rows starting from row 2 (skipping header)
-    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
-      const row = worksheet.getRow(rowNumber);
+    try {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(buffer);
       
-      // Skip empty rows
-      if (!row.getCell(1).value) continue;
-      
-      const kilometers = this.parseNumericValue(row.getCell(1).value);
-      const truckPrice = this.parseNumericValue(row.getCell(2).value);
-      const carreta22Price = this.parseNumericValue(row.getCell(3).value);
-      const carreta27Price = this.parseNumericValue(row.getCell(4).value);
-      
-      if (kilometers && (truckPrice || carreta22Price || carreta27Price)) {
-        results.push({
-          kilometers,
-          truckPrice,
-          carreta22Price,
-          carreta27Price,
-        });
+      const worksheet = workbook.getWorksheet(1);
+      if (!worksheet) {
+        throw new Error('Nenhuma planilha encontrada no arquivo Excel');
       }
-    }
 
-    return results;
+      const results: any[] = [];
+      
+      // Find header row to understand the structure
+      let headerRowNumber = 1;
+      let headerRow = worksheet.getRow(headerRowNumber);
+      
+      // Try to find the actual header row (sometimes it's not the first)
+      for (let i = 1; i <= 5; i++) {
+        const testRow = worksheet.getRow(i);
+        const firstCell = testRow.getCell(1).value;
+        if (firstCell && (
+          String(firstCell).toLowerCase().includes('faixa') ||
+          String(firstCell).toLowerCase().includes('km') ||
+          String(firstCell).toLowerCase().includes('distancia')
+        )) {
+          headerRowNumber = i;
+          headerRow = testRow;
+          break;
+        }
+      }
+      
+      // Process data rows starting after header
+      const startRow = headerRowNumber + 1;
+      const maxRows = worksheet.rowCount || 1000; // fallback to 1000 if rowCount is undefined
+      
+      for (let rowNumber = startRow; rowNumber <= maxRows; rowNumber++) {
+        const row = worksheet.getRow(rowNumber);
+        
+        // Skip empty rows
+        const firstCellValue = row.getCell(1).value;
+        if (!firstCellValue) continue;
+        
+        // Try to parse the first column as kilometers
+        const kilometers = this.parseNumericValue(firstCellValue);
+        if (!kilometers || kilometers <= 0) continue;
+        
+        // Parse the price columns - adapt to different formats
+        const col2 = this.parseNumericValue(row.getCell(2).value);
+        const col3 = this.parseNumericValue(row.getCell(3).value);
+        const col4 = this.parseNumericValue(row.getCell(4).value);
+        
+        // Create entry if we have at least one price
+        if (col2 || col3 || col4) {
+          results.push({
+            kilometers,
+            truckPrice: col2 || null,
+            carreta22Price: col3 || null,
+            carreta27Price: col4 || null,
+          });
+        }
+      }
+
+      if (results.length === 0) {
+        throw new Error('Nenhum dado válido encontrado no arquivo. Verifique se as colunas estão no formato: Faixa(km), Truck, Carreta22, Carreta27');
+      }
+
+      return results;
+    } catch (error) {
+      console.error('Error parsing Excel file:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
+      throw new Error(`Erro ao processar arquivo Excel: ${errorMessage}`);
+    }
   }
 
   private parseNumericValue(value: any): number | null {
     if (value === null || value === undefined || value === '') return null;
     
-    let stringValue = String(value);
+    // If it's already a number, return it
+    if (typeof value === 'number') {
+      return isNaN(value) ? null : value;
+    }
     
-    // Remove currency symbols and formatting
+    let stringValue = String(value).trim();
+    
+    // Handle empty strings after trim
+    if (stringValue === '') return null;
+    
+    // Remove currency symbols and common text
     stringValue = stringValue
-      .replace(/R\$\s*/g, '')
-      .replace(/\./g, '')  // Remove thousands separator
-      .replace(/,/g, '.')  // Convert decimal comma to dot
-      .trim();
+      .replace(/R\$\s*/gi, '')
+      .replace(/USD\s*/gi, '')
+      .replace(/\s+/g, '')  // Remove all spaces
+      .replace(/[^\d,.-]/g, ''); // Keep only digits, commas, dots, and minus
+    
+    // Handle Brazilian format (e.g., "1.234,56" -> "1234.56")
+    if (stringValue.includes(',') && stringValue.includes('.')) {
+      // If both comma and dot are present, assume dot is thousands separator
+      const lastCommaIndex = stringValue.lastIndexOf(',');
+      const lastDotIndex = stringValue.lastIndexOf('.');
+      
+      if (lastCommaIndex > lastDotIndex) {
+        // Comma is decimal separator (Brazilian format)
+        stringValue = stringValue.replace(/\./g, '').replace(',', '.');
+      } else {
+        // Dot is decimal separator (US format)
+        stringValue = stringValue.replace(/,/g, '');
+      }
+    } else if (stringValue.includes(',')) {
+      // Only comma present - could be decimal separator
+      const commaIndex = stringValue.lastIndexOf(',');
+      const afterComma = stringValue.substring(commaIndex + 1);
+      
+      // If there are exactly 2 digits after comma, it's likely decimal
+      if (afterComma.length === 2) {
+        stringValue = stringValue.replace(',', '.');
+      } else {
+        // Otherwise, it's likely thousands separator
+        stringValue = stringValue.replace(/,/g, '');
+      }
+    }
     
     const numericValue = parseFloat(stringValue);
     return isNaN(numericValue) ? null : numericValue;

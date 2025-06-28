@@ -564,20 +564,20 @@ export class DatabaseStorage implements IStorage {
     await db.update(freightPriceTables).set({ isActive: true }).where(eq(freightPriceTables.id, id));
   }
 
-  async importFreightPrices(tableId: number, pricesData: InsertFreightPrice[]): Promise<FreightPrice[]> {
+  async importFreightPrices(tableId: number, pricesData: any[]): Promise<FreightPrice[]> {
     // Clear existing prices for this table
     await db.delete(freightPrices).where(eq(freightPrices.tableId, tableId));
     
-    // Insert new prices
+    // Insert new prices with correct column names
     const processedPrices = pricesData.map(price => ({
-      ...price,
       tableId,
+      kilometers: price.kilometers,
       truckPrice: price.truckPrice ? price.truckPrice.toString() : null,
       carreta22Price: price.carreta22Price ? price.carreta22Price.toString() : null,
       carreta27Price: price.carreta27Price ? price.carreta27Price.toString() : null,
     }));
 
-    return await db.insert(freightPrices).values(processedPrices as any).returning();
+    return await db.insert(freightPrices).values(processedPrices).returning();
   }
 
   // Freight operations

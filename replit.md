@@ -127,9 +127,10 @@ The system manages six core entities:
 ## Recent Changes
 - **Freight Management System**: Added comprehensive freight management with automatic price calculation based on distance and vehicle type
 - **Price Tables**: Implemented freight price tables with support for three vehicle types (Truck até 11,50m, Carreta Gaiola 22/27 cab)
-- **File Import**: Added Excel/XML import functionality for pricing tables
+- **File Import**: Fixed Excel import functionality for pricing tables (corrected ExcelJS import and column mapping)
 - **Calculation Logic**: Pricing calculated with 1km increments up to 50km, then 10km increments beyond
 - **Frontend Pages**: Created /freights and /freight-prices pages with Portuguese interface
+- **Bug Fixes**: Resolved ExcelJS constructor error and database column mapping issues
 
 ## Changelog
 - June 27, 2025. Initial setup
