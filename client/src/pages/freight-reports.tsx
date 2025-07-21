@@ -16,7 +16,7 @@ import { FreightWithRelations } from "@shared/schema";
 import { CURRENCY_FORMAT, DATE_FORMAT } from "@/lib/constants";
 
 const STATUS_OPTIONS = [
-  { value: "", label: "Todos os Status" },
+  { value: "all", label: "Todos os Status" },
   { value: "pending", label: "Pendentes" },
   { value: "approved", label: "Aprovados" },
   { value: "rejected", label: "Rejeitados" },
@@ -26,7 +26,7 @@ const STATUS_OPTIONS = [
 export default function FreightReports() {
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
-  const [selectedStatus, setSelectedStatus] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("all");
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -47,7 +47,7 @@ export default function FreightReports() {
   }, [isAuthenticated, isLoading, toast]);
 
   const { data: freights, isLoading: freightsLoading, error } = useQuery({
-    queryKey: ["/api/freights/reports", { startDate, endDate, status: selectedStatus }],
+    queryKey: ["/api/freights/reports", { startDate, endDate, status: selectedStatus === "all" ? "" : selectedStatus }],
     enabled: !!startDate && !!endDate,
     retry: false,
   });
@@ -83,14 +83,14 @@ export default function FreightReports() {
   };
 
   const calculateSummary = () => {
-    if (!freights || freights.length === 0) return null;
+    if (!freights || !Array.isArray(freights) || freights.length === 0) return null;
 
     const totalFreights = freights.length;
-    const totalValue = freights.reduce((sum, freight) => sum + parseFloat(freight.totalValue || '0'), 0);
-    const totalKilometers = freights.reduce((sum, freight) => sum + freight.kilometers, 0);
+    const totalValue = freights.reduce((sum: number, freight: FreightWithRelations) => sum + parseFloat(freight.totalValue || '0'), 0);
+    const totalKilometers = freights.reduce((sum: number, freight: FreightWithRelations) => sum + freight.kilometers, 0);
     const avgPricePerKm = totalKilometers > 0 ? totalValue / totalKilometers : 0;
 
-    const statusCounts = freights.reduce((acc, freight) => {
+    const statusCounts = freights.reduce((acc: Record<string, number>, freight: FreightWithRelations) => {
       acc[freight.status] = (acc[freight.status] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
@@ -270,7 +270,7 @@ export default function FreightReports() {
                 <Skeleton key={i} className="h-12 w-full" />
               ))}
             </div>
-          ) : freights && freights.length > 0 ? (
+          ) : freights && Array.isArray(freights) && freights.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -285,7 +285,7 @@ export default function FreightReports() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {freights.map((freight: FreightWithRelations) => (
+                {(freights as FreightWithRelations[]).map((freight: FreightWithRelations) => (
                   <TableRow key={freight.id}>
                     <TableCell className="font-medium">{freight.freightNumber}</TableCell>
                     <TableCell>{freight.driver?.name || "-"}</TableCell>
@@ -302,7 +302,7 @@ export default function FreightReports() {
                     </TableCell>
                     <TableCell>{getStatusBadge(freight.status)}</TableCell>
                     <TableCell>
-                      {freight.freightDate ? DATE_FORMAT.format(new Date(freight.freightDate)) : "-"}
+                      {freight.freightDate ? DATE_FORMAT.format(new Date(freight.freightDate.toString())) : "-"}
                     </TableCell>
                   </TableRow>
                 ))}

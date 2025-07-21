@@ -650,7 +650,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const freights = await storage.getFreightsByDateRange(
         startDate as string, 
         endDate as string, 
-        status as string
+        status as string || undefined
       );
       res.json(freights);
     } catch (error) {
