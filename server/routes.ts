@@ -376,47 +376,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Export data routes
-  app.get("/api/export/:type", isAuthenticated, async (req, res) => {
-    try {
-      const { type } = req.params;
-      const excelService = new ExcelService();
-      
-      let data;
-      switch (type) {
-        case 'customers':
-          data = await storage.getCustomers();
-          break;
-        case 'drivers':
-          data = await storage.getDrivers();
-          break;
-        case 'vehicles':
-          data = await storage.getVehicles();
-          break;
-        case 'orders':
-          const { orders } = await storage.getOrders(1000, 0); // Export up to 1000 orders
-          data = orders;
-          break;
-        case 'freights':
-          const { freights } = await storage.getFreights(1000, 0); // Export up to 1000 freights
-          data = freights;
-          break;
-        default:
-          return res.status(400).json({ message: "Invalid export type" });
-      }
-      
-      const buffer = await excelService.exportData(type, data);
-      
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      res.setHeader('Content-Disposition', `attachment; filename="${type}_export.xlsx"`);
-      res.send(buffer);
-    } catch (error) {
-      console.error("Error exporting data:", error);
-      res.status(500).json({ message: "Failed to export data" });
-    }
-  });
-
-  // Export freight reports with date filtering
+  // Export freight reports with date filtering - MUST be before general export route
   app.get("/api/export/freight-reports", isAuthenticated, async (req, res) => {
     try {
       const { startDate, endDate, status } = req.query;
@@ -444,7 +404,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Export delivery reports (approved freights + delivered orders)
+  // Export delivery reports (approved freights + delivered orders) - MUST be before general export route
   app.get("/api/export/delivery-reports", isAuthenticated, async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
@@ -504,6 +464,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error exporting delivery reports:", error);
       res.status(500).json({ message: "Failed to export delivery reports" });
+    }
+  });
+
+  // General export data routes
+  app.get("/api/export/:type", isAuthenticated, async (req, res) => {
+    try {
+      const { type } = req.params;
+      const excelService = new ExcelService();
+      
+      let data;
+      switch (type) {
+        case 'customers':
+          data = await storage.getCustomers();
+          break;
+        case 'drivers':
+          data = await storage.getDrivers();
+          break;
+        case 'vehicles':
+          data = await storage.getVehicles();
+          break;
+        case 'orders':
+          const { orders } = await storage.getOrders(1000, 0); // Export up to 1000 orders
+          data = orders;
+          break;
+        case 'freights':
+          const { freights } = await storage.getFreights(1000, 0); // Export up to 1000 freights
+          data = freights;
+          break;
+        default:
+          return res.status(400).json({ message: "Invalid export type" });
+      }
+      
+      const buffer = await excelService.exportData(type, data);
+      
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${type}_export.xlsx"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting data:", error);
+      res.status(500).json({ message: "Failed to export data" });
     }
   });
 
