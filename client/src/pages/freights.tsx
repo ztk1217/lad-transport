@@ -137,13 +137,10 @@ export default function Freights() {
   const createFreightMutation = useMutation({
     mutationFn: async (data: FreightFormData) => {
       console.log('[FRONTEND] Enviando dados para API:', data);
-      const response = await apiRequest("POST", "/api/freights", data);
-      const result = await response.json();
-      console.log('[FRONTEND] Resposta da API:', result);
-      return result;
+      return await apiRequest("POST", "/api/freights", data);
     },
-    onSuccess: (result) => {
-      console.log('[FRONTEND] Frete criado com sucesso:', result);
+    onSuccess: () => {
+      console.log('[FRONTEND] Frete criado com sucesso');
       queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
       setShowCreateDialog(false);
       form.reset();
@@ -176,8 +173,7 @@ export default function Freights() {
 
   const deleteFreightMutation = useMutation({
     mutationFn: async ({ id, password }: { id: number; password: string }) => {
-      const response = await apiRequest("DELETE", `/api/freights/${id}`, { adminPassword: password });
-      return await response.json();
+      return await apiRequest("DELETE", `/api/freights/${id}`, { adminPassword: password });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/freights"] });

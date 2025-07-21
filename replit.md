@@ -130,7 +130,9 @@ The system manages six core entities:
 - **File Import**: Fixed Excel import functionality for pricing tables (corrected ExcelJS import and column mapping)
 - **Calculation Logic**: Pricing calculated with 1km increments up to 50km, then 10km increments beyond
 - **Frontend Pages**: Created /freights and /freight-prices pages with Portuguese interface
-- **Bug Fixes**: Resolved ExcelJS constructor error and database column mapping issues
+- **Bug Fixes**: Resolved ExcelJS constructor error, database column mapping issues, and freight submission problems
+- **Freight Deletion**: Added admin password-protected freight deletion functionality (password: "admin123")
+- **API Response**: Fixed double JSON parsing issue that was preventing freight creation after price display improvements
 
 ## Changelog
 - June 27, 2025. Initial setup
