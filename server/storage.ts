@@ -686,80 +686,45 @@ export class DatabaseStorage implements IStorage {
       throw new Error("Nenhuma tabela de preços ativa encontrada");
     }
 
-    // Find the appropriate price range based on kilometers
-    let targetKilometers = kilometers;
+    // Find the exact price for the kilometers or the closest lower value
+    const sortedPrices = activeTable.prices.sort((a, b) => a.kilometers - b.kilometers);
     
-    // Logic: up to 50km count 1 by 1, from 50km count 10 by 10
-    if (kilometers > 50) {
-      targetKilometers = Math.ceil((kilometers - 50) / 10) * 10 + 50;
-    }
-
-    // Find the price entry for the target kilometers
-    let priceEntry = activeTable.prices.find(p => p.kilometers === targetKilometers);
+    let targetPrice = sortedPrices.find(price => price.kilometers === kilometers);
     
-    // If exact match not found, find the next higher value
-    if (!priceEntry) {
-      priceEntry = activeTable.prices
-        .filter(p => p.kilometers >= targetKilometers)
-        .sort((a, b) => a.kilometers - b.kilometers)[0];
+    // If exact match not found, find the highest km that's <= target km
+    if (!targetPrice) {
+      const validPrices = sortedPrices.filter(price => price.kilometers <= kilometers);
+      if (validPrices.length > 0) {
+        targetPrice = validPrices[validPrices.length - 1]; // Get the highest km <= target
+      } else {
+        // If no price found for lower km, use the lowest available
+        targetPrice = sortedPrices[0];
+      }
     }
 
-    // If still no entry, use the highest available
-    if (!priceEntry) {
-      priceEntry = activeTable.prices[activeTable.prices.length - 1];
-    }
-
-    if (!priceEntry) {
+    if (!targetPrice) {
       throw new Error("Preço não encontrado para a distância especificada");
     }
 
+    // Get price per km based on vehicle type
     let pricePerKm: number;
     
-    // Get price based on vehicle type
     switch (vehicleType) {
       case 'truck':
-        pricePerKm = parseFloat(priceEntry.truckPrice || '0');
+        pricePerKm = parseFloat(targetPrice.truckPrice || '0');
         break;
       case 'carreta_22':
-        pricePerKm = parseFloat(priceEntry.carreta22Price || '0');
+        pricePerKm = parseFloat(targetPrice.carreta22Price || '0');
         break;
       case 'carreta_27':
-        pricePerKm = parseFloat(priceEntry.carreta27Price || '0');
+        pricePerKm = parseFloat(targetPrice.carreta27Price || '0');
         break;
       default:
         throw new Error("Tipo de veículo inválido");
     }
 
-    let totalValue: number;
-
-    if (kilometers <= 50) {
-      // For distances up to 50km, multiply by actual kilometers
-      totalValue = pricePerKm * kilometers;
-    } else {
-      // For distances over 50km, calculate base price for 50km plus additional
-      const basePrice50km = activeTable.prices.find(p => p.kilometers === 50);
-      if (!basePrice50km) throw new Error("Preço base para 50km não encontrado");
-      
-      let basePrice: number;
-      switch (vehicleType) {
-        case 'truck':
-          basePrice = parseFloat(basePrice50km.truckPrice || '0');
-          break;
-        case 'carreta_22':
-          basePrice = parseFloat(basePrice50km.carreta22Price || '0');
-          break;
-        case 'carreta_27':
-          basePrice = parseFloat(basePrice50km.carreta27Price || '0');
-          break;
-        default:
-          throw new Error("Tipo de veículo inválido");
-      }
-
-      const baseCost = basePrice * 50;
-      const extraKilometers = kilometers - 50;
-      const extraCost = pricePerKm * extraKilometers;
-      totalValue = baseCost + extraCost;
-    }
+    // Simple calculation: kilometers × price per km
+    const totalValue = kilometers * pricePerKm;
 
     return {
       pricePerKm,
