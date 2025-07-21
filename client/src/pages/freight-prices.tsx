@@ -159,7 +159,7 @@ export default function FreightPrices() {
   }
 
   return (
-    <div className="container mx-auto p-6">
+    <div className="container mx-auto p-4 md:p-6">
       <Header
         title="Tabelas de Preços de Frete"
         subtitle="Gerencie as tabelas de preços por quilometragem e tipo de veículo"

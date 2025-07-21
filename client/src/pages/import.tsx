@@ -140,9 +140,9 @@ export default function Import() {
         subtitle="Importe dados de planilhas Excel ou CSV"
       />
 
-      <div className="p-6 space-y-8">
+      <div className="p-4 md:p-6 space-y-6 md:space-y-8">
         {/* Import Types Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           {importTypes.map((importType) => {
             const Icon = importType.icon;
             return (

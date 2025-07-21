@@ -228,21 +228,21 @@ export default function Vehicles() {
         }
       />
 
-      <div className="p-6">
+      <div className="p-4 md:p-6">
         <Card className="lad-card">
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg font-semibold text-gray-900">
                 Lista de Veículos
               </CardTitle>
-              <div className="flex items-center space-x-4">
-                <div className="relative">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
+                <div className="relative w-full sm:w-64">
                   <Input
                     type="text"
                     placeholder="Buscar veículos..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-10 pr-4 w-64"
+                    className="pl-10 pr-4 w-full"
                   />
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                 </div>

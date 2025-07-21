@@ -412,37 +412,44 @@ export default function Freights() {
               )}
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Número</TableHead>
-                  <TableHead>Motorista</TableHead>
-                  <TableHead>Veículo</TableHead>
-                  <TableHead>Tipo Veículo</TableHead>
-                  <TableHead>Rota</TableHead>
-                  <TableHead>Km</TableHead>
-                  <TableHead>Valor Total</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Ações</TableHead>
-                </TableRow>
-              </TableHeader>
+            <div className="table-mobile-responsive">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="hidden md:table-cell">Número</TableHead>
+                    <TableHead>Motorista</TableHead>
+                    <TableHead className="hidden sm:table-cell">Veículo</TableHead>
+                    <TableHead className="hidden lg:table-cell">Tipo Veículo</TableHead>
+                    <TableHead>Rota</TableHead>
+                    <TableHead className="hidden md:table-cell">Km</TableHead>
+                    <TableHead>Valor Total</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden lg:table-cell">Data</TableHead>
+                    <TableHead>Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
               <TableBody>
                 {freights.map((freight: FreightWithRelations) => (
                   <TableRow key={freight.id}>
-                    <TableCell className="font-medium">{freight.freightNumber}</TableCell>
-                    <TableCell>{freight.driver?.name || "-"}</TableCell>
-                    <TableCell>{freight.vehicle?.licensePlate || "-"}</TableCell>
+                    <TableCell className="font-medium hidden md:table-cell">{freight.freightNumber}</TableCell>
                     <TableCell>
+                      <div className="font-medium">{freight.driver?.name || "-"}</div>
+                      <div className="text-xs text-gray-500 md:hidden">{freight.freightNumber}</div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{freight.vehicle?.licensePlate || "-"}</TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       {VEHICLE_TYPES.find(vt => vt.value === freight.vehicleType)?.label || freight.vehicleType}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1 text-sm">
                         <MapPin className="h-3 w-3" />
-                        {freight.origin} → {freight.destination}
+                        <span className="truncate max-w-[100px] md:max-w-none">
+                          {freight.origin} → {freight.destination}
+                        </span>
                       </div>
+                      <div className="text-xs text-gray-500 sm:hidden">{freight.vehicle?.licensePlate}</div>
                     </TableCell>
-                    <TableCell>{freight.kilometers} km</TableCell>
+                    <TableCell className="hidden md:table-cell">{freight.kilometers} km</TableCell>
                     <TableCell className="font-medium">
                       {CURRENCY_FORMAT.format(parseFloat(freight.totalValue || '0'))}
                     </TableCell>
@@ -488,20 +495,21 @@ export default function Freights() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>
 
       {/* Create Freight Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Lançar Novo Frete</DialogTitle>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="driverId"

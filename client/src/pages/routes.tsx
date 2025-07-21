@@ -239,7 +239,7 @@ export default function Routes() {
         }
       />
 
-      <div className="p-6">
+      <div className="p-4 md:p-6">
         <Card className="lad-card">
           <CardHeader>
             <div className="flex items-center justify-between">

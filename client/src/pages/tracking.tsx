@@ -118,7 +118,7 @@ export default function Tracking() {
         subtitle="Acompanhe seus envios em tempo real"
       />
 
-      <div className="p-6">
+      <div className="p-4 md:p-6">
         {/* Search Section */}
         <Card className="lad-card mb-8">
           <CardHeader>
