@@ -83,8 +83,7 @@ export default function Dashboard() {
           <KPICard
             title="Entregas Hoje"
             value={kpis?.deliveriesToday || 0}
-            change="+12% vs ontem"
-            changeType="positive"
+            subtitle="Entregas concluídas"
             icon={CheckCircle}
             color="success"
             isLoading={kpisLoading}
@@ -92,7 +91,7 @@ export default function Dashboard() {
           <KPICard
             title="Em Trânsito"
             value={kpis?.inTransit || 0}
-            subtitle="12 rotas ativas"
+            subtitle="Pedidos e fretes em andamento"
             icon={Truck}
             color="primary"
             isLoading={kpisLoading}
@@ -100,16 +99,15 @@ export default function Dashboard() {
           <KPICard
             title="Pendentes"
             value={kpis?.pending || 0}
-            subtitle="5 atrasados"
+            subtitle="Aguardando aprovação"
             icon={Clock}
             color="warning"
             isLoading={kpisLoading}
           />
           <KPICard
             title="Receita Mensal"
-            value={`R$ ${((kpis?.monthlyRevenue || 0) / 1000).toFixed(0)}K`}
-            change="+8% vs mês anterior"
-            changeType="positive"
+            value={`R$ ${(kpis?.monthlyRevenue || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            subtitle="Total do mês atual"
             icon={DollarSign}
             color="success"
             isLoading={kpisLoading}

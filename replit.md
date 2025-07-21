@@ -125,14 +125,14 @@ The system manages six core entities:
 - Performance monitoring and optimization
 
 ## Recent Changes
-- **Freight Approval System**: Implemented complete freight approval workflow with admin authentication (password: "admin123")
-- **Status Management**: Added freight status flow from pending → approved/rejected with approval tracking (approvedAt, approvedBy, etc.)
-- **Dashboard Integration**: Approved freights now appear in dashboard as "in transit" and are included in revenue calculations
-- **Freight Reports**: Created dedicated freight reports page (/freight-reports) with date filtering and status-based analytics
-- **Admin Controls**: Added approve/reject buttons in freight table with visual indicators (green checkmark/red X)
-- **Database Schema**: Enhanced freights table with approval/rejection tracking fields and user attribution
-- **Revenue Tracking**: Dashboard KPIs now include freight revenue alongside order revenue for comprehensive financial reporting
-- **User Interface**: Improved freight management with Portuguese interface and intuitive approval workflow
+- **Real Data Dashboard**: Completely synchronized dashboard with authentic data from orders and freights
+- **KPI Calculation Fix**: Dashboard now shows real deliveries (orders + approved freights today), real in-transit count, real pending count, and real monthly revenue
+- **Removed Mock Data**: Eliminated all fake percentages (+12% vs ontem, +8% vs mês anterior) and static numbers (12 rotas ativas, 5 atrasados)
+- **Freight Reports Fix**: Fixed date parameter issue in freight reports API - dates now properly passed from frontend to backend
+- **Enhanced Dashboard Metrics**: Entregas Hoje includes both delivered orders and approved freights from today, updating in real-time when freights are approved
+- **Authentic Revenue**: Monthly revenue combines delivered orders and approved freights for accurate financial tracking
+- **Clean UI Labels**: Replaced misleading comparison texts with descriptive subtitles (e.g., "Entregas concluídas", "Total do mês atual")
+- **Report Page Cleanup**: Removed all fake metrics from reports page, showing only real data or "Dados em desenvolvimento" for features not yet implemented
 
 ## Changelog
 - June 27, 2025. Initial setup

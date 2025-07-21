@@ -237,7 +237,7 @@ export default function Reports() {
                       {getMetricByPeriod(kpis?.deliveriesToday || 0, selectedPeriod).toLocaleString('pt-BR')}
                     </p>
                   )}
-                  <p className="text-sm text-green-600 mt-1">No período selecionado</p>
+                  <p className="text-sm text-gray-500 mt-1">Entregas no período</p>
                 </div>
                 <div className="bg-green-100 p-3 rounded-lg">
                   <Truck className="h-6 w-6 text-green-600" />
@@ -258,7 +258,7 @@ export default function Reports() {
                       {CURRENCY_FORMAT.format(getMetricByPeriod(kpis?.monthlyRevenue || 0, selectedPeriod))}
                     </p>
                   )}
-                  <p className="text-sm text-green-600 mt-1">+8% vs período anterior</p>
+                  <p className="text-sm text-gray-500 mt-1">Receita no período</p>
                 </div>
                 <div className="bg-blue-100 p-3 rounded-lg">
                   <DollarSign className="h-6 w-6 text-blue-600" />
@@ -275,9 +275,9 @@ export default function Reports() {
                   {kpisLoading ? (
                     <Skeleton className="h-8 w-16 mt-2" />
                   ) : (
-                    <p className="text-3xl font-bold text-gray-900">94%</p>
+                    <p className="text-3xl font-bold text-gray-900">-</p>
                   )}
-                  <p className="text-sm text-green-600 mt-1">+2% vs período anterior</p>
+                  <p className="text-sm text-gray-500 mt-1">Dados em desenvolvimento</p>
                 </div>
                 <div className="bg-purple-100 p-3 rounded-lg">
                   <TrendingUp className="h-6 w-6 text-purple-600" />
@@ -298,7 +298,7 @@ export default function Reports() {
                       {getMetricByPeriod(ordersData?.total || 0, selectedPeriod).toLocaleString('pt-BR')}
                     </p>
                   )}
-                  <p className="text-sm text-green-600 mt-1">No período selecionado</p>
+                  <p className="text-sm text-gray-500 mt-1">Pedidos no período</p>
                 </div>
                 <div className="bg-orange-100 p-3 rounded-lg">
                   <FileText className="h-6 w-6 text-orange-600" />
