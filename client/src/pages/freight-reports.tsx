@@ -47,7 +47,20 @@ export default function FreightReports() {
   }, [isAuthenticated, isLoading, toast]);
 
   const { data: freights, isLoading: freightsLoading, error } = useQuery({
-    queryKey: ["/api/freights/reports", { startDate, endDate, status: selectedStatus === "all" ? "" : selectedStatus }],
+    queryKey: ["/api/freights/reports", startDate, endDate, selectedStatus],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        startDate,
+        endDate,
+        ...(selectedStatus !== "all" && { status: selectedStatus })
+      });
+      
+      const response = await fetch(`/api/freights/reports?${params}`);
+      if (!response.ok) {
+        throw new Error(`${response.status}: ${await response.text()}`);
+      }
+      return response.json();
+    },
     enabled: !!startDate && !!endDate,
     retry: false,
   });

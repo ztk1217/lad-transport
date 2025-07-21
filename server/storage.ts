@@ -457,25 +457,41 @@ export class DatabaseStorage implements IStorage {
     monthlyRevenue: number;
   }> {
     const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const startOfMonthStr = startOfMonth.toISOString().split('T')[0];
 
-    // Deliveries today
-    const [{ count: deliveriesToday }] = await db
+    console.log(`[DASHBOARD KPIs] Calculating for today: ${todayStr}, month start: ${startOfMonthStr}`);
+
+    // Entregas hoje (pedidos + fretes aprovados entregues hoje)
+    const [{ count: deliveredOrdersToday }] = await db
       .select({ count: count() })
       .from(orders)
       .where(
         and(
           eq(orders.status, "delivered"),
-          sql`${orders.actualDelivery} >= ${startOfMonth}`,
-          sql`${orders.actualDelivery} < ${tomorrow}`
+          sql`DATE(${orders.actualDelivery}) = ${todayStr}`
         )
       );
 
-    // In transit (orders + approved freights)
+    // Fretes aprovados hoje que são considerados "entregas"
+    const [{ count: deliveredFreightsToday }] = await db
+      .select({ count: count() })
+      .from(freights)
+      .where(
+        and(
+          eq(freights.status, "approved"),
+          sql`DATE(${freights.approvedAt}) = ${todayStr}`
+        )
+      );
+
+    const deliveriesToday = deliveredOrdersToday + deliveredFreightsToday;
+
+    // Em trânsito (pedidos em trânsito + fretes aprovados)
     const [{ count: inTransitOrders }] = await db
       .select({ count: count() })
       .from(orders)
@@ -486,13 +502,22 @@ export class DatabaseStorage implements IStorage {
       .from(freights)
       .where(eq(freights.status, "approved"));
 
-    // Pending
-    const [{ count: pending }] = await db
+    const inTransit = inTransitOrders + approvedFreights;
+
+    // Pendentes (pedidos pendentes + fretes pendentes)
+    const [{ count: pendingOrders }] = await db
       .select({ count: count() })
       .from(orders)
       .where(eq(orders.status, "pending"));
 
-    // Monthly revenue (orders + freights)
+    const [{ count: pendingFreights }] = await db
+      .select({ count: count() })
+      .from(freights)
+      .where(eq(freights.status, "pending"));
+
+    const pending = pendingOrders + pendingFreights;
+
+    // Receita mensal (pedidos entregues + fretes aprovados)
     const [{ sum: orderRevenue }] = await db
       .select({ sum: sql<number>`COALESCE(SUM(${orders.value}), 0)` })
       .from(orders)
@@ -509,15 +534,19 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           eq(freights.status, "approved"),
-          sql`${freights.freightDate} >= ${startOfMonth.toISOString().split('T')[0]}`
+          sql`${freights.approvedAt} >= ${startOfMonth}`
         )
       );
 
+    const monthlyRevenue = (Number(orderRevenue) || 0) + (Number(freightRevenue) || 0);
+
+    console.log(`[DASHBOARD KPIs] Results: deliveries=${deliveriesToday}, inTransit=${inTransit}, pending=${pending}, revenue=${monthlyRevenue}`);
+
     return {
       deliveriesToday,
-      inTransit: inTransitOrders + approvedFreights,
+      inTransit,
       pending,
-      monthlyRevenue: (Number(orderRevenue) || 0) + (Number(freightRevenue) || 0),
+      monthlyRevenue,
     };
   }
 
