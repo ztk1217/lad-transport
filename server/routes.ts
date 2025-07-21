@@ -536,12 +536,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/freights', isAuthenticated, async (req, res) => {
     try {
+      console.log('[BACKEND] Recebendo dados para criar frete:', req.body);
       const validatedData = insertFreightSchema.parse(req.body);
+      console.log('[BACKEND] Dados validados:', validatedData);
       const freight = await storage.createFreight(validatedData);
+      console.log('[BACKEND] Frete criado:', freight);
       res.status(201).json(freight);
     } catch (error) {
-      console.error("Error creating freight:", error);
-      res.status(500).json({ message: "Failed to create freight" });
+      console.error("[BACKEND] Error creating freight:", error);
+      if (error instanceof Error) {
+        console.error("[BACKEND] Error message:", error.message);
+        console.error("[BACKEND] Error stack:", error.stack);
+      }
+      res.status(500).json({ message: "Failed to create freight", error: error.message });
     }
   });
 
