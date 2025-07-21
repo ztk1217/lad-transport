@@ -50,7 +50,7 @@ export default function Sidebar() {
   };
 
   return (
-    <div className="fixed left-0 top-0 h-full w-64 bg-white shadow-lg z-40">
+    <div className="hidden md:flex fixed left-0 top-0 h-full w-64 bg-white shadow-lg z-40 flex-col">
       {/* Company Header */}
       <div className="p-6 border-b border-gray-200">
         <div className="flex items-center space-x-3">

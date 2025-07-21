@@ -346,7 +346,7 @@ export default function Freights() {
   const freights = freightsData?.freights || [];
 
   return (
-    <div className="container mx-auto p-6">
+    <div className="container mx-auto p-4 md:p-6">
       <Header
         title="Gestão de Fretes"
         subtitle="Controle diário de fretes com cálculo automático de preços"
@@ -359,9 +359,9 @@ export default function Freights() {
       />
 
       {/* Search and Filters */}
-      <Card className="mb-6">
-        <CardContent className="pt-6">
-          <div className="flex gap-4">
+      <Card className="mb-4 md:mb-6">
+        <CardContent className="pt-4 md:pt-6">
+          <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />

@@ -143,6 +143,65 @@
   background: hsl(240, 5%, 54.9%);
 }
 
+/* Responsive Design Utilities */
+@layer utilities {
+  .container-responsive {
+    @apply w-full px-4 sm:px-6 lg:px-8;
+  }
+
+  .grid-responsive-cards {
+    @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6;
+  }
+
+  .grid-responsive-2col {
+    @apply grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6;
+  }
+
+  .grid-responsive-3col {
+    @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6;
+  }
+
+  .card-responsive {
+    @apply p-4 md:p-6;
+  }
+
+  .text-responsive {
+    @apply text-sm sm:text-base;
+  }
+
+  .button-responsive {
+    @apply px-3 py-2 sm:px-4 sm:py-2 text-sm sm:text-base;
+  }
+}
+
+/* Mobile Table Responsive */
+@media (max-width: 768px) {
+  .table-mobile-responsive {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  
+  .table-mobile-responsive table {
+    font-size: 0.875rem;
+  }
+  
+  .table-mobile-responsive th,
+  .table-mobile-responsive td {
+    padding: 0.5rem 0.25rem;
+  }
+
+  /* Mobile form adjustments */
+  .form-mobile-responsive .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-mobile-responsive .flex {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}
+
 /* Animation for loading states */
 .animate-pulse-subtle {
   animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;

@@ -40,7 +40,7 @@ export default function KPICard({
   if (isLoading) {
     return (
       <Card className="lad-card">
-        <CardContent className="p-6">
+        <CardContent className="p-4 md:p-6">
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <Skeleton className="h-4 w-24 mb-2" />
@@ -56,7 +56,7 @@ export default function KPICard({
 
   return (
     <Card className="lad-card hover:shadow-md transition-shadow">
-      <CardContent className="p-6">
+      <CardContent className="p-4 md:p-6">
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <p className="text-sm font-medium text-gray-600 mb-1">{title}</p>
