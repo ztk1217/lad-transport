@@ -492,6 +492,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const { freights } = await storage.getFreights(1000, 0); // Export up to 1000 freights
           data = freights;
           break;
+        case 'expenses':
+          const { expenses } = await storage.getExpenses(1000, 0); // Export up to 1000 expenses
+          data = expenses;
+          break;
         default:
           return res.status(400).json({ message: "Invalid export type" });
       }
@@ -765,6 +769,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
 
+
+  // Suppliers routes
+  app.get('/api/suppliers', isAuthenticated, async (req, res) => {
+    try {
+      const suppliers = await storage.getSuppliers();
+      res.json(suppliers);
+    } catch (error) {
+      console.error('Error fetching suppliers:', error);
+      res.status(500).json({ message: 'Failed to fetch suppliers' });
+    }
+  });
+
+  app.post('/api/suppliers', isAuthenticated, async (req, res) => {
+    try {
+      const supplier = await storage.createSupplier(req.body);
+      res.json(supplier);
+    } catch (error) {
+      console.error('Error creating supplier:', error);
+      res.status(500).json({ message: 'Failed to create supplier' });
+    }
+  });
+
+  // Expenses routes
+  app.get('/api/expenses', isAuthenticated, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const search = req.query.search as string;
+      const category = req.query.category as string;
+      const status = req.query.status as string;
+      
+      const expenses = await storage.getExpenses(limit, offset, {
+        search,
+        category,
+        status,
+      });
+      res.json(expenses);
+    } catch (error) {
+      console.error('Error fetching expenses:', error);
+      res.status(500).json({ message: 'Failed to fetch expenses' });
+    }
+  });
+
+  app.post('/api/expenses', isAuthenticated, async (req, res) => {
+    try {
+      const expense = await storage.createExpense(req.body);
+      res.json(expense);
+    } catch (error) {
+      console.error('Error creating expense:', error);
+      res.status(500).json({ message: 'Failed to create expense' });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

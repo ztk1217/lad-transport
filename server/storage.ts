@@ -9,6 +9,8 @@ import {
   freightPriceTables,
   freightPrices,
   freights,
+  suppliers,
+  expenses,
   type User,
   type UpsertUser,
   type Customer,
@@ -32,9 +34,14 @@ import {
   type InsertFreight,
   type FreightWithRelations,
   type FreightPriceTableWithPrices,
+  type Supplier,
+  type InsertSupplier,
+  type Expense,
+  type InsertExpense,
+  type ExpenseWithSupplier,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, like, and, count, sql, or, sum, gte, lte } from "drizzle-orm";
+import { eq, desc, like, and, count, sql, or, sum, gte, lte, ilike } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (mandatory for Replit Auth)
@@ -132,6 +139,25 @@ export interface IStorage {
   // Freight reports
   getFreightsByStatus(status: string): Promise<FreightWithRelations[]>;
   getFreightsByDateRange(startDate: string, endDate: string, status?: string): Promise<FreightWithRelations[]>;
+
+  // Supplier operations
+  getSuppliers(): Promise<Supplier[]>;
+  getSupplier(id: number): Promise<Supplier | undefined>;
+  createSupplier(supplier: InsertSupplier): Promise<Supplier>;
+  updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier>;
+  deleteSupplier(id: number): Promise<void>;
+
+  // Expense operations
+  getExpenses(limit?: number, offset?: number, filters?: {
+    search?: string;
+    category?: string;
+    status?: string;
+  }): Promise<{ expenses: ExpenseWithSupplier[]; total: number }>;
+  getExpense(id: number): Promise<ExpenseWithSupplier | undefined>;
+  createExpense(expense: InsertExpense): Promise<Expense>;
+  updateExpense(id: number, expense: Partial<InsertExpense>): Promise<Expense>;
+  deleteExpense(id: number): Promise<void>;
+  getExpensesByDateRange(startDate: string, endDate: string): Promise<ExpenseWithSupplier[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -934,6 +960,180 @@ export class DatabaseStorage implements IStorage {
         totalValue,
       };
     }
+  }
+
+  // Supplier operations
+  async getSuppliers(): Promise<Supplier[]> {
+    return await db.select().from(suppliers).orderBy(suppliers.name);
+  }
+
+  async getSupplier(id: number): Promise<Supplier | undefined> {
+    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.id, id));
+    return supplier;
+  }
+
+  async createSupplier(data: InsertSupplier): Promise<Supplier> {
+    const [supplier] = await db.insert(suppliers).values(data).returning();
+    return supplier;
+  }
+
+  async updateSupplier(id: number, data: Partial<InsertSupplier>): Promise<Supplier> {
+    const [supplier] = await db
+      .update(suppliers)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(suppliers.id, id))
+      .returning();
+    return supplier;
+  }
+
+  async deleteSupplier(id: number): Promise<void> {
+    await db.delete(suppliers).where(eq(suppliers.id, id));
+  }
+
+  // Expense operations
+  async getExpenses(limit: number = 50, offset: number = 0, filters?: {
+    search?: string;
+    category?: string;
+    status?: string;
+  }): Promise<{ expenses: ExpenseWithSupplier[]; total: number }> {
+    let query = db
+      .select({
+        id: expenses.id,
+        supplierId: expenses.supplierId,
+        description: expenses.description,
+        amount: expenses.amount,
+        category: expenses.category,
+        expenseDate: expenses.expenseDate,
+        paymentDate: expenses.paymentDate,
+        status: expenses.status,
+        invoiceNumber: expenses.invoiceNumber,
+        notes: expenses.notes,
+        createdAt: expenses.createdAt,
+        updatedAt: expenses.updatedAt,
+        supplier: {
+          id: suppliers.id,
+          name: suppliers.name,
+          type: suppliers.type,
+        },
+      })
+      .from(expenses)
+      .leftJoin(suppliers, eq(expenses.supplierId, suppliers.id));
+
+    const conditions = [];
+
+    if (filters?.search) {
+      conditions.push(
+        or(
+          ilike(expenses.description, `%${filters.search}%`),
+          ilike(suppliers.name, `%${filters.search}%`)
+        )
+      );
+    }
+
+    if (filters?.category && filters.category !== 'all') {
+      conditions.push(eq(expenses.category, filters.category));
+    }
+
+    if (filters?.status && filters.status !== 'all') {
+      conditions.push(eq(expenses.status, filters.status));
+    }
+
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
+
+    const expensesResult = await query
+      .orderBy(desc(expenses.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(expenses)
+      .leftJoin(suppliers, eq(expenses.supplierId, suppliers.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined);
+
+    return {
+      expenses: expensesResult,
+      total: count,
+    };
+  }
+
+  async getExpense(id: number): Promise<ExpenseWithSupplier | undefined> {
+    const [expense] = await db
+      .select({
+        id: expenses.id,
+        supplierId: expenses.supplierId,
+        description: expenses.description,
+        amount: expenses.amount,
+        category: expenses.category,
+        expenseDate: expenses.expenseDate,
+        paymentDate: expenses.paymentDate,
+        status: expenses.status,
+        invoiceNumber: expenses.invoiceNumber,
+        notes: expenses.notes,
+        createdAt: expenses.createdAt,
+        updatedAt: expenses.updatedAt,
+        supplier: {
+          id: suppliers.id,
+          name: suppliers.name,
+          type: suppliers.type,
+        },
+      })
+      .from(expenses)
+      .leftJoin(suppliers, eq(expenses.supplierId, suppliers.id))
+      .where(eq(expenses.id, id));
+    return expense;
+  }
+
+  async createExpense(data: InsertExpense): Promise<Expense> {
+    const [expense] = await db.insert(expenses).values(data).returning();
+    return expense;
+  }
+
+  async updateExpense(id: number, data: Partial<InsertExpense>): Promise<Expense> {
+    const [expense] = await db
+      .update(expenses)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(expenses.id, id))
+      .returning();
+    return expense;
+  }
+
+  async deleteExpense(id: number): Promise<void> {
+    await db.delete(expenses).where(eq(expenses.id, id));
+  }
+
+  async getExpensesByDateRange(startDate: string, endDate: string): Promise<ExpenseWithSupplier[]> {
+    return await db
+      .select({
+        id: expenses.id,
+        supplierId: expenses.supplierId,
+        description: expenses.description,
+        amount: expenses.amount,
+        category: expenses.category,
+        expenseDate: expenses.expenseDate,
+        paymentDate: expenses.paymentDate,
+        status: expenses.status,
+        invoiceNumber: expenses.invoiceNumber,
+        notes: expenses.notes,
+        createdAt: expenses.createdAt,
+        updatedAt: expenses.updatedAt,
+        supplier: {
+          id: suppliers.id,
+          name: suppliers.name,
+          type: suppliers.type,
+        },
+      })
+      .from(expenses)
+      .leftJoin(suppliers, eq(expenses.supplierId, suppliers.id))
+      .where(
+        and(
+          gte(expenses.expenseDate, startDate),
+          lte(expenses.expenseDate, endDate)
+        )
+      )
+      .orderBy(desc(expenses.expenseDate));
   }
 }
 

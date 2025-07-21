@@ -6,9 +6,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
-import Orders from "@/pages/orders";
 import Tracking from "@/pages/tracking";
-import Routes from "@/pages/routes";
+import Expenses from "@/pages/expenses";
 import Vehicles from "@/pages/vehicles";
 import Drivers from "@/pages/drivers";
 import Customers from "@/pages/customers";
@@ -38,17 +37,16 @@ function Router() {
       <div className="flex-1 md:ml-64">
         <Switch>
           <Route path="/" component={Dashboard} />
-          <Route path="/orders" component={Orders} />
           <Route path="/tracking" component={Tracking} />
-          <Route path="/routes" component={Routes} />
           <Route path="/vehicles" component={Vehicles} />
           <Route path="/drivers" component={Drivers} />
           <Route path="/customers" component={Customers} />
-          <Route path="/import" component={Import} />
-          <Route path="/reports" component={Reports} />
           <Route path="/freights" component={Freights} />
           <Route path="/freight-prices" component={FreightPrices} />
           <Route path="/freight-reports" component={FreightReports} />
+          <Route path="/expenses" component={Expenses} />
+          <Route path="/import" component={Import} />
+          <Route path="/reports" component={Reports} />
           <Route component={NotFound} />
         </Switch>
       </div>

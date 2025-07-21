@@ -302,6 +302,59 @@ export const insertFreightSchema = createInsertSchema(freights).omit({
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+
+// Suppliers table for expense management
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  document: varchar("document", { length: 20 }).unique(),
+  type: varchar("type", { length: 50 }).notNull(), // posto, oficina, pedágio, etc.
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 20 }),
+  address: varchar("address", { length: 500 }),
+  city: varchar("city", { length: 100 }),
+  state: varchar("state", { length: 2 }),
+  zipCode: varchar("zip_code", { length: 10 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Expenses table
+export const expenses = pgTable("expenses", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id),
+  description: varchar("description", { length: 500 }).notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(), // combustível, manutenção, pedágio, etc.
+  expenseDate: date("expense_date").notNull(),
+  paymentDate: date("payment_date"),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending, paid, overdue
+  invoiceNumber: varchar("invoice_number", { length: 100 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Relations
+export const suppliersRelations = relations(suppliers, ({ many }) => ({
+  expenses: many(expenses),
+}));
+
+export const expensesRelations = relations(expenses, ({ one }) => ({
+  supplier: one(suppliers, {
+    fields: [expenses.supplierId],
+    references: [suppliers.id],
+  }),
+}));
+
+export type Supplier = typeof suppliers.$inferSelect;
+export type InsertSupplier = typeof suppliers.$inferInsert;
+export type Expense = typeof expenses.$inferSelect;
+export type InsertExpense = typeof expenses.$inferInsert;
+
+export type ExpenseWithSupplier = Expense & {
+  supplier?: Supplier;
+};
 export type Customer = typeof customers.$inferSelect;
 export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
 export type Driver = typeof drivers.$inferSelect;

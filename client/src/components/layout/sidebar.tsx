@@ -5,9 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
   Truck, 
   BarChart3, 
-  ClipboardList, 
   MapPin, 
-  Route, 
   Car, 
   UserCheck, 
   Building, 
@@ -16,7 +14,8 @@ import {
   Calculator,
   DollarSign,
   FileText,
-  LogOut 
+  LogOut,
+  Receipt
 } from "lucide-react";
 
 const navigation = [
@@ -24,9 +23,8 @@ const navigation = [
   { name: 'Lançar Fretes', href: '/freights', icon: Calculator },
   { name: 'Tabelas de Preços', href: '/freight-prices', icon: DollarSign },
   { name: 'Relatórios de Fretes', href: '/freight-reports', icon: FileText },
-  { name: 'Pedidos', href: '/orders', icon: ClipboardList },
+  { name: 'Despesas', href: '/expenses', icon: Receipt },
   { name: 'Rastreamento', href: '/tracking', icon: MapPin },
-  { name: 'Rotas', href: '/routes', icon: Route },
   { name: 'Veículos', href: '/vehicles', icon: Car },
   { name: 'Motoristas', href: '/drivers', icon: UserCheck },
   { name: 'Clientes', href: '/customers', icon: Building },
