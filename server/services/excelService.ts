@@ -220,6 +220,44 @@ export class ExcelService {
           ]);
         });
         break;
+      
+      case 'freights':
+        headers = ['ID', 'Número', 'Motorista', 'Veículo', 'Tipo', 'Origem', 'Destino', 'Km', 'Preço/Km', 'Valor Total', 'Status', 'Data', 'Aprovado em'];
+        data.forEach(item => {
+          worksheet.addRow([
+            item.id,
+            item.freightNumber,
+            item.driver?.name || '',
+            item.vehicle?.licensePlate || '',
+            item.vehicleType,
+            item.origin,
+            item.destination,
+            item.kilometers,
+            `R$ ${item.pricePerKm}`,
+            `R$ ${item.totalValue}`,
+            item.status === 'pending' ? 'Pendente' : item.status === 'approved' ? 'Aprovado' : 'Rejeitado',
+            item.freightDate,
+            item.approvedAt || ''
+          ]);
+        });
+        break;
+      
+      case 'deliveries':
+        headers = ['Tipo', 'Número', 'Origem', 'Destino', 'Motorista', 'Veículo', 'Valor', 'Data', 'Status'];
+        data.forEach(item => {
+          worksheet.addRow([
+            item.tipo,
+            item.numero,
+            item.origem,
+            item.destino,
+            item.motorista,
+            item.veiculo,
+            item.valor,
+            item.data,
+            item.status
+          ]);
+        });
+        break;
     }
 
     // Add headers

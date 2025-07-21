@@ -125,20 +125,17 @@ export default function Reports() {
     return null;
   }
 
-  const handleGenerateReport = async (reportType: string) => {
-    setGeneratingReport(reportType);
-    
+  const handleExportDeliveries = async () => {
+    const today = new Date().toISOString().split('T')[0];
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+
     try {
-      // Simulate report generation
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      // For now, export orders data as a sample report
-      const response = await fetch('/api/export/orders', {
+      const response = await fetch(`/api/export/delivery-reports?startDate=${monthStart}&endDate=${today}`, {
         credentials: 'include',
       });
       
       if (!response.ok) {
-        throw new Error('Falha ao gerar relatório');
+        throw new Error('Falha ao exportar dados');
       }
       
       const blob = await response.blob();
@@ -146,15 +143,36 @@ export default function Reports() {
       const a = document.createElement('a');
       a.style.display = 'none';
       a.href = url;
-      a.download = `relatorio_${reportType}_${selectedPeriod}.xlsx`;
+      a.download = `relatorio_entregas_${monthStart}_${today}.xlsx`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       
       toast({
-        title: "Relatório Gerado",
-        description: "O relatório foi gerado e baixado com sucesso!",
+        title: "Sucesso",
+        description: "Relatório de entregas exportado com sucesso!",
       });
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Falha ao exportar relatório de entregas. Tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleGenerateReport = async (reportType: string) => {
+    setGeneratingReport(reportType);
+    
+    try {
+      if (reportType === "deliveries") {
+        await handleExportDeliveries();
+      } else {
+        toast({
+          title: "Em desenvolvimento",
+          description: `O relatório de ${reportType} será implementado em breve.`,
+        });
+      }
     } catch (error) {
       toast({
         title: "Erro",

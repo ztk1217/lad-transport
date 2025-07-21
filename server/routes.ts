@@ -397,6 +397,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const { orders } = await storage.getOrders(1000, 0); // Export up to 1000 orders
           data = orders;
           break;
+        case 'freights':
+          const { freights } = await storage.getFreights(1000, 0); // Export up to 1000 freights
+          data = freights;
+          break;
         default:
           return res.status(400).json({ message: "Invalid export type" });
       }
@@ -409,6 +413,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error exporting data:", error);
       res.status(500).json({ message: "Failed to export data" });
+    }
+  });
+
+  // Export freight reports with date filtering
+  app.get("/api/export/freight-reports", isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate, status } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "Start date and end date are required" });
+      }
+      
+      // Get freights data with date filtering
+      const freights = await storage.getFreightsByDateRange(
+        startDate as string, 
+        endDate as string, 
+        status as string || undefined
+      );
+      
+      const excelService = new ExcelService();
+      const buffer = await excelService.exportData('freights', freights);
+      
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="relatorio_fretes_${startDate}_${endDate}.xlsx"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting freight reports:", error);
+      res.status(500).json({ message: "Failed to export freight reports" });
+    }
+  });
+
+  // Export delivery reports (approved freights + delivered orders)
+  app.get("/api/export/delivery-reports", isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "Start date and end date are required" });
+      }
+      
+      // Get approved freights
+      const approvedFreights = await storage.getFreightsByDateRange(
+        startDate as string, 
+        endDate as string, 
+        'approved'
+      );
+      
+      // Get delivered orders
+      const { orders } = await storage.getOrders(1000, 0);
+      const deliveredOrders = orders.filter(order => 
+        order.status === 'delivered' && 
+        order.updatedAt && 
+        order.updatedAt >= new Date(startDate as string) && 
+        order.updatedAt <= new Date(endDate as string)
+      );
+      
+      // Combine data for delivery report
+      const deliveryData = [
+        ...approvedFreights.map(freight => ({
+          tipo: 'Frete',
+          numero: freight.freightNumber,
+          origem: freight.origin,
+          destino: freight.destination,
+          motorista: freight.driver?.name || 'N/A',
+          veiculo: freight.vehicle?.licensePlate || 'N/A',
+          valor: `R$ ${freight.totalValue}`,
+          data: freight.approvedAt || freight.freightDate,
+          status: 'Aprovado/Entregue'
+        })),
+        ...deliveredOrders.map(order => ({
+          tipo: 'Pedido',
+          numero: order.orderNumber,
+          origem: order.pickupAddress || 'N/A',
+          destino: order.deliveryAddress || 'N/A',
+          motorista: order.driver?.name || 'N/A',
+          veiculo: order.vehicle?.licensePlate || 'N/A',
+          valor: order.totalAmount ? `R$ ${order.totalAmount}` : 'N/A',
+          data: order.updatedAt,
+          status: 'Entregue'
+        }))
+      ];
+      
+      const excelService = new ExcelService();
+      const buffer = await excelService.exportData('deliveries', deliveryData);
+      
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="relatorio_entregas_${startDate}_${endDate}.xlsx"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error exporting delivery reports:", error);
+      res.status(500).json({ message: "Failed to export delivery reports" });
     }
   });
 

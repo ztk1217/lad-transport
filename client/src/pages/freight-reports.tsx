@@ -117,6 +117,48 @@ export default function FreightReports() {
     };
   };
 
+  const handleExport = async () => {
+    if (!startDate || !endDate) {
+      toast({
+        title: "Erro",
+        description: "Selecione as datas de início e fim antes de exportar.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/export/freight-reports?startDate=${startDate}&endDate=${endDate}${selectedStatus !== "all" ? `&status=${selectedStatus}` : ''}`, {
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        throw new Error('Falha ao exportar dados');
+      }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `relatorio_fretes_${startDate}_${endDate}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Sucesso",
+        description: "Relatório de fretes exportado com sucesso!",
+      });
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Falha ao exportar relatório. Tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const summary = calculateSummary();
 
   if (!isAuthenticated && !isLoading) {
@@ -129,9 +171,9 @@ export default function FreightReports() {
         title="Relatórios de Fretes"
         subtitle="Análise detalhada de fretes por período e status"
         actions={
-          <Button onClick={() => window.print()}>
+          <Button onClick={handleExport} disabled={!startDate || !endDate}>
             <FileDown className="h-4 w-4 mr-2" />
-            Exportar PDF
+            Exportar Excel
           </Button>
         }
       />
