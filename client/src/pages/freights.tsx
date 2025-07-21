@@ -559,7 +559,11 @@ export default function Freights() {
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={createFreightMutation.isPending || !calculatedPrice}
+                  disabled={createFreightMutation.isPending}
+                  onClick={() => {
+                    console.log('[FRONTEND] Clique no botão. calculatedPrice:', calculatedPrice);
+                    console.log('[FRONTEND] Form values:', form.getValues());
+                  }}
                 >
                   {createFreightMutation.isPending ? "Lançando..." : "Lançar Frete"}
                 </Button>
