@@ -136,10 +136,14 @@ export default function Freights() {
 
   const createFreightMutation = useMutation({
     mutationFn: async (data: FreightFormData) => {
+      console.log('[FRONTEND] Enviando dados para API:', data);
       const response = await apiRequest("POST", "/api/freights", data);
-      return await response.json();
+      const result = await response.json();
+      console.log('[FRONTEND] Resposta da API:', result);
+      return result;
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      console.log('[FRONTEND] Frete criado com sucesso:', result);
       queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
       setShowCreateDialog(false);
       form.reset();
@@ -150,6 +154,7 @@ export default function Freights() {
       });
     },
     onError: (error) => {
+      console.error('[FRONTEND] Erro ao criar frete:', error);
       if (isUnauthorizedError(error as Error)) {
         toast({
           title: "Não autorizado",
@@ -163,7 +168,7 @@ export default function Freights() {
       }
       toast({
         title: "Erro",
-        description: "Falha ao lançar frete",
+        description: "Falha ao lançar frete: " + error.message,
         variant: "destructive",
       });
     },
@@ -194,6 +199,7 @@ export default function Freights() {
   });
 
   const handleSubmit = (data: FreightFormData) => {
+    console.log('[FRONTEND] Tentando criar frete:', data);
     createFreightMutation.mutate(data);
   };
 
