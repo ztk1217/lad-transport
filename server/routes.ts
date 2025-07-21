@@ -560,6 +560,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/freights/:id', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      const { adminPassword } = req.body;
+      
+      // Check admin password (use environment variable or hardcoded for now)
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
       await storage.deleteFreight(id);
       res.json({ message: "Freight deleted successfully" });
     } catch (error) {

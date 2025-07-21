@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Search, Truck, Calculator, MapPin, DollarSign } from "lucide-react";
+import { Plus, Search, Truck, Calculator, MapPin, DollarSign, Trash2 } from "lucide-react";
 import { 
   FreightWithRelations, 
   Driver, 
@@ -47,6 +47,9 @@ export default function Freights() {
     pricePerKm: number;
     totalValue: number;
   } | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [freightToDelete, setFreightToDelete] = useState<number | null>(null);
+  const [adminPassword, setAdminPassword] = useState("");
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -107,8 +110,6 @@ export default function Freights() {
       return await response.json();
     },
     onSuccess: (data) => {
-      console.log('[FRONTEND] Resposta da API:', data);
-      console.log('[FRONTEND] Tipos:', typeof data.pricePerKm, typeof data.totalValue);
       setCalculatedPrice(data);
       form.setValue("pricePerKm", data.pricePerKm);
       form.setValue("totalValue", data.totalValue);
@@ -135,7 +136,8 @@ export default function Freights() {
 
   const createFreightMutation = useMutation({
     mutationFn: async (data: FreightFormData) => {
-      await apiRequest("POST", "/api/freights", data);
+      const response = await apiRequest("POST", "/api/freights", data);
+      return await response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
@@ -167,8 +169,43 @@ export default function Freights() {
     },
   });
 
+  const deleteFreightMutation = useMutation({
+    mutationFn: async ({ id, password }: { id: number; password: string }) => {
+      const response = await apiRequest("DELETE", `/api/freights/${id}`, { adminPassword: password });
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
+      setShowDeleteDialog(false);
+      setFreightToDelete(null);
+      setAdminPassword("");
+      toast({
+        title: "Sucesso",
+        description: "Frete excluído com sucesso",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: "Falha ao excluir frete: " + error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (data: FreightFormData) => {
     createFreightMutation.mutate(data);
+  };
+
+  const handleDeleteClick = (freightId: number) => {
+    setFreightToDelete(freightId);
+    setShowDeleteDialog(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (freightToDelete && adminPassword) {
+      deleteFreightMutation.mutate({ id: freightToDelete, password: adminPassword });
+    }
   };
 
   const getStatusBadge = (status: string) => {
@@ -273,6 +310,7 @@ export default function Freights() {
                   <TableHead>Valor Total</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Data</TableHead>
+                  <TableHead>Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -297,6 +335,16 @@ export default function Freights() {
                     <TableCell>{getStatusBadge(freight.status)}</TableCell>
                     <TableCell>
                       {freight.freightDate ? DATE_FORMAT.format(new Date(freight.freightDate)) : "-"}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteClick(freight.id)}
+                        className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -516,6 +564,45 @@ export default function Freights() {
               </div>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Freight Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmar Exclusão de Frete</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Esta ação não pode ser desfeita. Para confirmar a exclusão, digite a senha de administrador:
+            </p>
+            <Input
+              type="password"
+              placeholder="Senha de administrador"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+            />
+            <div className="flex justify-end space-x-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowDeleteDialog(false);
+                  setFreightToDelete(null);
+                  setAdminPassword("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={!adminPassword || deleteFreightMutation.isPending}
+                onClick={handleDeleteConfirm}
+              >
+                {deleteFreightMutation.isPending ? "Excluindo..." : "Confirmar Exclusão"}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
