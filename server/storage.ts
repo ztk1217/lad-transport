@@ -686,24 +686,13 @@ export class DatabaseStorage implements IStorage {
       throw new Error("Nenhuma tabela de preços ativa encontrada");
     }
 
-    // Find the exact price for the kilometers or the closest lower value
-    const sortedPrices = activeTable.prices.sort((a, b) => a.kilometers - b.kilometers);
-    
-    let targetPrice = sortedPrices.find(price => price.kilometers === kilometers);
-    
-    // If exact match not found, find the highest km that's <= target km
-    if (!targetPrice) {
-      const validPrices = sortedPrices.filter(price => price.kilometers <= kilometers);
-      if (validPrices.length > 0) {
-        targetPrice = validPrices[validPrices.length - 1]; // Get the highest km <= target
-      } else {
-        // If no price found for lower km, use the lowest available
-        targetPrice = sortedPrices[0];
-      }
-    }
+    // Find the exact price for the kilometers requested
+    const targetPrice = activeTable.prices.find(price => price.kilometers === kilometers);
 
     if (!targetPrice) {
-      throw new Error("Preço não encontrado para a distância especificada");
+      // List available kilometers for debugging
+      const availableKm = activeTable.prices.map(p => p.kilometers).sort((a, b) => a - b);
+      throw new Error(`Preço não encontrado para ${kilometers} km. Faixas disponíveis: ${availableKm.slice(0, 10).join(', ')}${availableKm.length > 10 ? '...' : ''}`);
     }
 
     // Get price per km based on vehicle type
