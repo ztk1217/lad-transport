@@ -680,11 +680,15 @@ export class DatabaseStorage implements IStorage {
     pricePerKm: number;
     totalValue: number;
   }> {
+    console.log(`[CALCULATE] Calculando frete: ${kilometers}km, tipo: ${vehicleType}`);
+    
     const activeTable = await this.getActiveFreightPriceTable();
     
     if (!activeTable || !activeTable.prices || activeTable.prices.length === 0) {
       throw new Error("Nenhuma tabela de preços ativa encontrada");
     }
+
+    console.log(`[CALCULATE] Tabela ativa: ${activeTable.name}, ${activeTable.prices.length} preços`);
 
     // Find the exact price for the kilometers requested
     const targetPrice = activeTable.prices.find(price => price.kilometers === kilometers);
@@ -692,8 +696,16 @@ export class DatabaseStorage implements IStorage {
     if (!targetPrice) {
       // List available kilometers for debugging
       const availableKm = activeTable.prices.map(p => p.kilometers).sort((a, b) => a - b);
+      console.log(`[CALCULATE] Preço não encontrado para ${kilometers}km. Disponíveis: ${availableKm.slice(0, 20).join(', ')}`);
       throw new Error(`Preço não encontrado para ${kilometers} km. Faixas disponíveis: ${availableKm.slice(0, 10).join(', ')}${availableKm.length > 10 ? '...' : ''}`);
     }
+
+    console.log(`[CALCULATE] Preço encontrado:`, {
+      kilometers: targetPrice.kilometers,
+      truck: targetPrice.truckPrice,
+      carreta22: targetPrice.carreta22Price,
+      carreta27: targetPrice.carreta27Price
+    });
 
     // Get price per km based on vehicle type
     let pricePerKm: number;
@@ -714,6 +726,8 @@ export class DatabaseStorage implements IStorage {
 
     // Simple calculation: kilometers × price per km
     const totalValue = kilometers * pricePerKm;
+
+    console.log(`[CALCULATE] Resultado: ${kilometers}km × R$${pricePerKm} = R$${totalValue}`);
 
     return {
       pricePerKm,
