@@ -27,9 +27,19 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-const freightFormSchema = insertFreightSchema.extend({
+// Simplified schema for freight form
+const freightFormSchema = z.object({
+  driverId: z.number().min(1, "Selecione um motorista"),
+  vehicleId: z.number().min(1, "Selecione um veículo"),
+  vehicleType: z.string().min(1, "Selecione o tipo do veículo"),
   kilometers: z.coerce.number().min(1, "Quilometragem deve ser maior que 0"),
+  pricePerKm: z.coerce.number().min(0, "Preço por km é obrigatório"),
+  totalValue: z.coerce.number().min(0, "Valor total é obrigatório"),
+  origin: z.string().min(1, "Origem é obrigatória"),
+  destination: z.string().min(1, "Destino é obrigatório"),
   freightDate: z.string().min(1, "Data do frete é obrigatória"),
+  status: z.string().default("pending"),
+  notes: z.string().optional(),
 });
 
 type FreightFormData = z.infer<typeof freightFormSchema>;
@@ -58,10 +68,12 @@ export default function Freights() {
   const form = useForm<FreightFormData>({
     resolver: zodResolver(freightFormSchema),
     defaultValues: {
-      driverId: undefined,
-      vehicleId: undefined,
+      driverId: 0,
+      vehicleId: 0,
       vehicleType: "",
       kilometers: 0,
+      pricePerKm: 0,
+      totalValue: 0,
       origin: "",
       destination: "",
       freightDate: new Date().toISOString().split('T')[0],
@@ -136,18 +148,35 @@ export default function Freights() {
 
   const createFreightMutation = useMutation({
     mutationFn: async (data: FreightFormData) => {
-      console.log('[FRONTEND] Enviando dados para API:', data);
-      return await apiRequest("POST", "/api/freights", data);
+      console.log('[FRONTEND] Criando frete:', data);
+      
+      // Transform data to match backend schema
+      const freightData = {
+        driverId: data.driverId || null,
+        vehicleId: data.vehicleId || null,
+        vehicleType: data.vehicleType,
+        kilometers: data.kilometers,
+        pricePerKm: data.pricePerKm,
+        totalValue: data.totalValue,
+        origin: data.origin,
+        destination: data.destination,
+        freightDate: data.freightDate,
+        status: data.status || "pending",
+        notes: data.notes || null,
+      };
+      
+      console.log('[FRONTEND] Dados transformados:', freightData);
+      return await apiRequest("POST", "/api/freights", freightData);
     },
     onSuccess: () => {
-      console.log('[FRONTEND] Frete criado com sucesso');
+      console.log('[FRONTEND] Frete criado com sucesso!');
       queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
       setShowCreateDialog(false);
       form.reset();
       setCalculatedPrice(null);
       toast({
         title: "Sucesso",
-        description: "Frete lançado com sucesso",
+        description: "Frete lançado com sucesso!",
       });
     },
     onError: (error) => {
@@ -195,9 +224,21 @@ export default function Freights() {
   });
 
   const handleSubmit = (data: FreightFormData) => {
-    console.log('[FRONTEND] handleSubmit chamado com dados:', data);
-    console.log('[FRONTEND] Form errors:', form.formState.errors);
-    console.log('[FRONTEND] Form isValid:', form.formState.isValid);
+    console.log('[FRONTEND] Submit iniciado!');
+    console.log('[FRONTEND] Dados do formulário:', data);
+    console.log('[FRONTEND] Erros de validação:', form.formState.errors);
+    
+    if (Object.keys(form.formState.errors).length > 0) {
+      console.log('[FRONTEND] Formulário tem erros, não enviando');
+      toast({
+        title: "Erro de validação",
+        description: "Verifique os campos obrigatórios",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    console.log('[FRONTEND] Enviando para mutation...');
     createFreightMutation.mutate(data);
   };
 
