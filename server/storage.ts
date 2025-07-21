@@ -690,8 +690,33 @@ export class DatabaseStorage implements IStorage {
 
     console.log(`[CALCULATE] Tabela ativa: ${activeTable.name}, ${activeTable.prices.length} preços`);
 
+    // Constants for calculation above 50km
+    const BASE_RATE = 147.82; // Base rate for additional kilometers above table ranges
+    
     // Find the exact price for the kilometers requested
-    const targetPrice = activeTable.prices.find(price => price.kilometers === kilometers);
+    let targetPrice = activeTable.prices.find(price => price.kilometers === kilometers);
+    let additionalKm = 0;
+    let baseKm = kilometers;
+
+    // Special logic for distances above 50km using 10km increments
+    if (!targetPrice && kilometers > 50) {
+      // For distances above 50km, find the closest lower 10km increment
+      baseKm = Math.floor(kilometers / 10) * 10;
+      additionalKm = kilometers - baseKm;
+      
+      console.log(`[CALCULATE] Distância ${kilometers}km > 50km. Usando base ${baseKm}km + ${additionalKm}km adicional`);
+      
+      // Try to find the base distance in the table
+      targetPrice = activeTable.prices.find(price => price.kilometers === baseKm);
+      
+      // If base distance not found, try the previous 10km increment
+      if (!targetPrice && baseKm > 50) {
+        baseKm = baseKm - 10;
+        additionalKm = kilometers - baseKm;
+        targetPrice = activeTable.prices.find(price => price.kilometers === baseKm);
+        console.log(`[CALCULATE] Base ${baseKm + 10}km não encontrada. Tentando ${baseKm}km + ${additionalKm}km adicional`);
+      }
+    }
 
     if (!targetPrice) {
       // List available kilometers for debugging
@@ -700,11 +725,12 @@ export class DatabaseStorage implements IStorage {
       throw new Error(`Preço não encontrado para ${kilometers} km. Faixas disponíveis: ${availableKm.slice(0, 10).join(', ')}${availableKm.length > 10 ? '...' : ''}`);
     }
 
-    console.log(`[CALCULATE] Preço encontrado:`, {
+    console.log(`[CALCULATE] Preço encontrado para ${baseKm}km:`, {
       kilometers: targetPrice.kilometers,
       truck: targetPrice.truckPrice,
       carreta22: targetPrice.carreta22Price,
-      carreta27: targetPrice.carreta27Price
+      carreta27: targetPrice.carreta27Price,
+      additionalKm: additionalKm
     });
 
     // Get price per km based on vehicle type
@@ -724,15 +750,33 @@ export class DatabaseStorage implements IStorage {
         throw new Error("Tipo de veículo inválido");
     }
 
-    // Simple calculation: kilometers × price per km
-    const totalValue = kilometers * pricePerKm;
-
-    console.log(`[CALCULATE] Resultado: ${kilometers}km × R$${pricePerKm} = R$${totalValue}`);
-
-    return {
-      pricePerKm,
-      totalValue,
-    };
+    // Calculate total value
+    let totalValue: number;
+    
+    if (additionalKm > 0) {
+      // For distances with additional kilometers: baseKm × pricePerKm + additionalKm × BASE_RATE
+      const baseValue = baseKm * pricePerKm;
+      const additionalValue = additionalKm * BASE_RATE;
+      totalValue = baseValue + additionalValue;
+      
+      console.log(`[CALCULATE] Resultado: ${baseKm}km × R$${pricePerKm} + ${additionalKm}km × R$${BASE_RATE} = R$${baseValue} + R$${additionalValue} = R$${totalValue}`);
+      
+      // Return average price per km for the total distance
+      return {
+        pricePerKm: totalValue / kilometers,
+        totalValue,
+      };
+    } else {
+      // Simple calculation: kilometers × price per km
+      totalValue = kilometers * pricePerKm;
+      
+      console.log(`[CALCULATE] Resultado: ${kilometers}km × R$${pricePerKm} = R$${totalValue}`);
+      
+      return {
+        pricePerKm,
+        totalValue,
+      };
+    }
   }
 }
 
