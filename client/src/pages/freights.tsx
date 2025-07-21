@@ -104,7 +104,7 @@ export default function Freights() {
   const calculatePriceMutation = useMutation({
     mutationFn: async ({ kilometers, vehicleType }: { kilometers: number; vehicleType: string }) => {
       const response = await apiRequest("POST", "/api/freight/calculate", { kilometers, vehicleType });
-      return response;
+      return await response.json();
     },
     onSuccess: (data) => {
       console.log('[FRONTEND] Resposta da API:', data);
