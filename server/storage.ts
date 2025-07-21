@@ -34,7 +34,7 @@ import {
   type FreightPriceTableWithPrices,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, like, and, count, sql } from "drizzle-orm";
+import { eq, desc, like, and, count, sql, or, sum, gte, lte } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (mandatory for Replit Auth)
@@ -124,6 +124,14 @@ export interface IStorage {
     pricePerKm: number;
     totalValue: number;
   }>;
+
+  // Freight approval/rejection
+  approveFreight(id: number, userId: string): Promise<Freight>;
+  rejectFreight(id: number, userId: string): Promise<Freight>;
+
+  // Freight reports
+  getFreightsByStatus(status: string): Promise<FreightWithRelations[]>;
+  getFreightsByDateRange(startDate: string, endDate: string, status?: string): Promise<FreightWithRelations[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -467,11 +475,16 @@ export class DatabaseStorage implements IStorage {
         )
       );
 
-    // In transit
-    const [{ count: inTransit }] = await db
+    // In transit (orders + approved freights)
+    const [{ count: inTransitOrders }] = await db
       .select({ count: count() })
       .from(orders)
       .where(eq(orders.status, "in_transit"));
+
+    const [{ count: approvedFreights }] = await db
+      .select({ count: count() })
+      .from(freights)
+      .where(eq(freights.status, "approved"));
 
     // Pending
     const [{ count: pending }] = await db
@@ -479,8 +492,8 @@ export class DatabaseStorage implements IStorage {
       .from(orders)
       .where(eq(orders.status, "pending"));
 
-    // Monthly revenue
-    const [{ sum: monthlyRevenue }] = await db
+    // Monthly revenue (orders + freights)
+    const [{ sum: orderRevenue }] = await db
       .select({ sum: sql<number>`COALESCE(SUM(${orders.value}), 0)` })
       .from(orders)
       .where(
@@ -490,11 +503,21 @@ export class DatabaseStorage implements IStorage {
         )
       );
 
+    const [{ sum: freightRevenue }] = await db
+      .select({ sum: sql<number>`COALESCE(SUM(CAST(${freights.totalValue} AS DECIMAL)), 0)` })
+      .from(freights)
+      .where(
+        and(
+          eq(freights.status, "approved"),
+          sql`${freights.freightDate} >= ${startOfMonth.toISOString().split('T')[0]}`
+        )
+      );
+
     return {
       deliveriesToday,
-      inTransit,
+      inTransit: inTransitOrders + approvedFreights,
       pending,
-      monthlyRevenue: Number(monthlyRevenue) || 0,
+      monthlyRevenue: (Number(orderRevenue) || 0) + (Number(freightRevenue) || 0),
     };
   }
 
@@ -673,6 +696,90 @@ export class DatabaseStorage implements IStorage {
 
   async deleteFreight(id: number): Promise<void> {
     await db.delete(freights).where(eq(freights.id, id));
+  }
+
+  async approveFreight(id: number, approvedBy: string): Promise<Freight> {
+    const [freight] = await db
+      .update(freights)
+      .set({
+        status: "approved",
+        approvedAt: new Date(),
+        approvedBy,
+        updatedAt: new Date(),
+      })
+      .where(eq(freights.id, id))
+      .returning();
+    return freight;
+  }
+
+  async rejectFreight(id: number, rejectedBy: string): Promise<Freight> {
+    const [freight] = await db
+      .update(freights)
+      .set({
+        status: "rejected",
+        rejectedAt: new Date(),
+        rejectedBy,
+        updatedAt: new Date(),
+      })
+      .where(eq(freights.id, id))
+      .returning();
+    return freight;
+  }
+
+  async getFreightsByStatus(status: string): Promise<FreightWithRelations[]> {
+    const freightsQuery = await db
+      .select({
+        freight: freights,
+        driver: drivers,
+        vehicle: vehicles,
+      })
+      .from(freights)
+      .leftJoin(drivers, eq(freights.driverId, drivers.id))
+      .leftJoin(vehicles, eq(freights.vehicleId, vehicles.id))
+      .where(eq(freights.status, status))
+      .orderBy(desc(freights.createdAt));
+
+    return freightsQuery.map(row => ({
+      ...row.freight,
+      driver: row.driver,
+      vehicle: row.vehicle,
+    }));
+  }
+
+  async getFreightsByDateRange(startDate: string, endDate: string, status?: string): Promise<FreightWithRelations[]> {
+    let query = db
+      .select({
+        freight: freights,
+        driver: drivers,
+        vehicle: vehicles,
+      })
+      .from(freights)
+      .leftJoin(drivers, eq(freights.driverId, drivers.id))
+      .leftJoin(vehicles, eq(freights.vehicleId, vehicles.id))
+      .where(
+        and(
+          gte(freights.freightDate, startDate),
+          lte(freights.freightDate, endDate)
+        )
+      );
+
+    if (status) {
+      query = query.where(
+        and(
+          gte(freights.freightDate, startDate),
+          lte(freights.freightDate, endDate),
+          eq(freights.status, status)
+        )
+      );
+    }
+
+    const freightsQuery = await query.orderBy(desc(freights.freightDate));
+
+    return freightsQuery.map(row => ({
+      ...row.freight,
+      driver: row.driver,
+      vehicle: row.vehicle,
+    }));
   }
 
   // Freight calculation with specific business logic

@@ -125,14 +125,14 @@ The system manages six core entities:
 - Performance monitoring and optimization
 
 ## Recent Changes
-- **Freight Management System**: Added comprehensive freight management with automatic price calculation based on distance and vehicle type
-- **Price Tables**: Implemented freight price tables with support for three vehicle types (Truck até 11,50m, Carreta Gaiola 22/27 cab)
-- **File Import**: Fixed Excel import functionality for pricing tables (corrected ExcelJS import and column mapping)
-- **Calculation Logic**: Pricing calculated with 1km increments up to 50km, then 10km increments beyond
-- **Frontend Pages**: Created /freights and /freight-prices pages with Portuguese interface
-- **Bug Fixes**: Resolved ExcelJS constructor error, database column mapping issues, and freight submission problems
-- **Freight Deletion**: Added admin password-protected freight deletion functionality (password: "admin123")
-- **API Response**: Fixed double JSON parsing issue that was preventing freight creation after price display improvements
+- **Freight Approval System**: Implemented complete freight approval workflow with admin authentication (password: "admin123")
+- **Status Management**: Added freight status flow from pending → approved/rejected with approval tracking (approvedAt, approvedBy, etc.)
+- **Dashboard Integration**: Approved freights now appear in dashboard as "in transit" and are included in revenue calculations
+- **Freight Reports**: Created dedicated freight reports page (/freight-reports) with date filtering and status-based analytics
+- **Admin Controls**: Added approve/reject buttons in freight table with visual indicators (green checkmark/red X)
+- **Database Schema**: Enhanced freights table with approval/rejection tracking fields and user attribution
+- **Revenue Tracking**: Dashboard KPIs now include freight revenue alongside order revenue for comprehensive financial reporting
+- **User Interface**: Improved freight management with Portuguese interface and intuitive approval workflow
 
 ## Changelog
 - June 27, 2025. Initial setup

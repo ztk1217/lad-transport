@@ -16,6 +16,7 @@ import Import from "@/pages/import";
 import Reports from "@/pages/reports";
 import Freights from "@/pages/freights";
 import FreightPrices from "@/pages/freight-prices";
+import FreightReports from "@/pages/freight-reports";
 import NotFound from "@/pages/not-found";
 import Sidebar from "@/components/layout/sidebar";
 
@@ -47,6 +48,7 @@ function Router() {
           <Route path="/reports" component={Reports} />
           <Route path="/freights" component={Freights} />
           <Route path="/freight-prices" component={FreightPrices} />
+          <Route path="/freight-reports" component={FreightReports} />
           <Route component={NotFound} />
         </Switch>
       </div>

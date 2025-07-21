@@ -584,6 +584,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Approve freight
+  app.patch('/api/freights/:id/approve', isAuthenticated, async (req, res) => {
+    try {
+      const { adminPassword } = req.body;
+      
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
+      const id = parseInt(req.params.id);
+      const userId = req.user?.claims?.sub;
+      const freight = await storage.approveFreight(id, userId);
+      res.json(freight);
+    } catch (error) {
+      console.error("Error approving freight:", error);
+      res.status(500).json({ message: "Failed to approve freight" });
+    }
+  });
+
+  // Reject freight
+  app.patch('/api/freights/:id/reject', isAuthenticated, async (req, res) => {
+    try {
+      const { adminPassword } = req.body;
+      
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
+      const id = parseInt(req.params.id);
+      const userId = req.user?.claims?.sub;
+      const freight = await storage.rejectFreight(id, userId);
+      res.json(freight);
+    } catch (error) {
+      console.error("Error rejecting freight:", error);
+      res.status(500).json({ message: "Failed to reject freight" });
+    }
+  });
+
+  // Get freights by status
+  app.get('/api/freights/status/:status', isAuthenticated, async (req, res) => {
+    try {
+      const status = req.params.status;
+      const freights = await storage.getFreightsByStatus(status);
+      res.json(freights);
+    } catch (error) {
+      console.error("Error fetching freights by status:", error);
+      res.status(500).json({ message: "Failed to fetch freights by status" });
+    }
+  });
+
+  // Get freights by date range
+  app.get('/api/freights/reports', isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate, status } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "Start date and end date are required" });
+      }
+      
+      const freights = await storage.getFreightsByDateRange(
+        startDate as string, 
+        endDate as string, 
+        status as string
+      );
+      res.json(freights);
+    } catch (error) {
+      console.error("Error fetching freight reports:", error);
+      res.status(500).json({ message: "Failed to fetch freight reports" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -171,8 +171,12 @@ export const freights = pgTable("freights", {
   origin: varchar("origin"),
   destination: varchar("destination"),
   freightDate: date("freight_date"),
-  status: varchar("status").default("pending"), // pending, in_progress, completed, cancelled
+  status: varchar("status").default("pending"), // pending, approved, in_progress, completed, cancelled, rejected
   notes: text("notes"),
+  approvedAt: timestamp("approved_at"),
+  approvedBy: varchar("approved_by"),
+  rejectedAt: timestamp("rejected_at"),
+  rejectedBy: varchar("rejected_by"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Search, Truck, Calculator, MapPin, DollarSign, Trash2 } from "lucide-react";
+import { Plus, Search, Truck, Calculator, MapPin, DollarSign, Trash2, CheckCircle, XCircle } from "lucide-react";
 import { 
   FreightWithRelations, 
   Driver, 
@@ -60,6 +60,9 @@ export default function Freights() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [freightToDelete, setFreightToDelete] = useState<number | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
+  const [showApprovalDialog, setShowApprovalDialog] = useState(false);
+  const [freightToApprove, setFreightToApprove] = useState<number | null>(null);
+  const [approvalAction, setApprovalAction] = useState<'approve' | 'reject'>('approve');
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -223,6 +226,54 @@ export default function Freights() {
     },
   });
 
+  // Approve freight mutation
+  const approveFreightMutation = useMutation({
+    mutationFn: async ({ id, password }: { id: number; password: string }) => {
+      return await apiRequest("PATCH", `/api/freights/${id}/approve`, { adminPassword: password });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
+      setShowApprovalDialog(false);
+      setFreightToApprove(null);
+      setAdminPassword("");
+      toast({
+        title: "Sucesso",
+        description: "Frete aprovado com sucesso",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: "Falha ao aprovar frete: " + error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Reject freight mutation
+  const rejectFreightMutation = useMutation({
+    mutationFn: async ({ id, password }: { id: number; password: string }) => {
+      return await apiRequest("PATCH", `/api/freights/${id}/reject`, { adminPassword: password });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
+      setShowApprovalDialog(false);
+      setFreightToApprove(null);
+      setAdminPassword("");
+      toast({
+        title: "Sucesso",
+        description: "Frete rejeitado com sucesso",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: "Falha ao rejeitar frete: " + error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (data: FreightFormData) => {
     console.log('[FRONTEND] Submit iniciado!');
     console.log('[FRONTEND] Dados do formulário:', data);
@@ -253,12 +304,30 @@ export default function Freights() {
     }
   };
 
+  const handleApprovalClick = (freightId: number, action: 'approve' | 'reject') => {
+    setFreightToApprove(freightId);
+    setApprovalAction(action);
+    setShowApprovalDialog(true);
+  };
+
+  const handleApprovalConfirm = () => {
+    if (freightToApprove && adminPassword) {
+      if (approvalAction === 'approve') {
+        approveFreightMutation.mutate({ id: freightToApprove, password: adminPassword });
+      } else {
+        rejectFreightMutation.mutate({ id: freightToApprove, password: adminPassword });
+      }
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     const statusConfig = {
       pending: { label: "Pendente", className: "bg-yellow-100 text-yellow-800" },
+      approved: { label: "Aprovado", className: "bg-green-100 text-green-800" },
       in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-800" },
-      completed: { label: "Concluído", className: "bg-green-100 text-green-800" },
+      completed: { label: "Concluído", className: "bg-emerald-100 text-emerald-800" },
       cancelled: { label: "Cancelado", className: "bg-red-100 text-red-800" },
+      rejected: { label: "Rejeitado", className: "bg-red-100 text-red-800" },
     };
     
     const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.pending;
@@ -382,14 +451,39 @@ export default function Freights() {
                       {freight.freightDate ? DATE_FORMAT.format(new Date(freight.freightDate)) : "-"}
                     </TableCell>
                     <TableCell>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDeleteClick(freight.id)}
-                        className="text-red-600 hover:text-red-800 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex gap-1">
+                        {freight.status === 'pending' && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleApprovalClick(freight.id, 'approve')}
+                              className="text-green-600 hover:text-green-800 hover:bg-green-50"
+                              title="Aprovar frete"
+                            >
+                              <CheckCircle className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleApprovalClick(freight.id, 'reject')}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                              title="Rejeitar frete"
+                            >
+                              <XCircle className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteClick(freight.id)}
+                          className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                          title="Excluir frete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -645,6 +739,53 @@ export default function Freights() {
                 onClick={handleDeleteConfirm}
               >
                 {deleteFreightMutation.isPending ? "Excluindo..." : "Confirmar Exclusão"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Approval/Rejection Dialog */}
+      <Dialog open={showApprovalDialog} onOpenChange={setShowApprovalDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {approvalAction === 'approve' ? 'Aprovar Frete' : 'Rejeitar Frete'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              {approvalAction === 'approve' 
+                ? 'O frete será aprovado e entrará em trânsito automaticamente. Para confirmar, digite a senha de administrador:'
+                : 'O frete será rejeitado e movido para a lixeira. Para confirmar, digite a senha de administrador:'
+              }
+            </p>
+            <Input
+              type="password"
+              placeholder="Senha de administrador"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+            />
+            <div className="flex justify-end space-x-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowApprovalDialog(false);
+                  setFreightToApprove(null);
+                  setAdminPassword("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant={approvalAction === 'approve' ? "default" : "destructive"}
+                disabled={!adminPassword || approveFreightMutation.isPending || rejectFreightMutation.isPending}
+                onClick={handleApprovalConfirm}
+              >
+                {(approveFreightMutation.isPending || rejectFreightMutation.isPending) 
+                  ? "Processando..." 
+                  : approvalAction === 'approve' ? "Confirmar Aprovação" : "Confirmar Rejeição"
+                }
               </Button>
             </div>
           </div>
