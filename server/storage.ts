@@ -690,9 +690,6 @@ export class DatabaseStorage implements IStorage {
 
     console.log(`[CALCULATE] Tabela ativa: ${activeTable.name}, ${activeTable.prices.length} preços`);
 
-    // Constants for calculation above 50km
-    const BASE_RATE = 147.82; // Base rate for additional kilometers above table ranges
-    
     // Find the exact price for the kilometers requested
     let targetPrice = activeTable.prices.find(price => price.kilometers === kilometers);
     let additionalKm = 0;
@@ -754,12 +751,35 @@ export class DatabaseStorage implements IStorage {
     let totalValue: number;
     
     if (additionalKm > 0) {
-      // For distances with additional kilometers: baseKm × pricePerKm + additionalKm × BASE_RATE
+      // For distances with additional kilometers, get the price from the table for the additional km
+      const additionalPrice = activeTable.prices.find(price => price.kilometers === additionalKm);
+      
+      if (!additionalPrice) {
+        throw new Error(`Preço não encontrado para ${additionalKm}km adicional na tabela`);
+      }
+      
+      // Get additional price per km based on vehicle type
+      let additionalPricePerKm: number;
+      switch (vehicleType) {
+        case 'truck':
+          additionalPricePerKm = parseFloat(additionalPrice.truckPrice || '0');
+          break;
+        case 'carreta_22':
+          additionalPricePerKm = parseFloat(additionalPrice.carreta22Price || '0');
+          break;
+        case 'carreta_27':
+          additionalPricePerKm = parseFloat(additionalPrice.carreta27Price || '0');
+          break;
+        default:
+          throw new Error("Tipo de veículo inválido");
+      }
+      
+      // Calculate: baseKm × pricePerKm + additionalKm × additionalPricePerKm
       const baseValue = baseKm * pricePerKm;
-      const additionalValue = additionalKm * BASE_RATE;
+      const additionalValue = additionalKm * additionalPricePerKm;
       totalValue = baseValue + additionalValue;
       
-      console.log(`[CALCULATE] Resultado: ${baseKm}km × R$${pricePerKm} + ${additionalKm}km × R$${BASE_RATE} = R$${baseValue} + R$${additionalValue} = R$${totalValue}`);
+      console.log(`[CALCULATE] Resultado: ${baseKm}km × R$${pricePerKm} + ${additionalKm}km × R$${additionalPricePerKm} = R$${baseValue} + R$${additionalValue} = R$${totalValue}`);
       
       // Return average price per km for the total distance
       return {
