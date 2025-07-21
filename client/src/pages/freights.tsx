@@ -150,14 +150,14 @@ export default function Freights() {
     mutationFn: async (data: FreightFormData) => {
       console.log('[FRONTEND] Criando frete:', data);
       
-      // Transform data to match backend schema
+      // Transform data to match backend schema (strings for decimal fields)
       const freightData = {
         driverId: data.driverId || null,
         vehicleId: data.vehicleId || null,
         vehicleType: data.vehicleType,
         kilometers: data.kilometers,
-        pricePerKm: data.pricePerKm,
-        totalValue: data.totalValue,
+        pricePerKm: data.pricePerKm.toString(),
+        totalValue: data.totalValue.toString(),
         origin: data.origin,
         destination: data.destination,
         freightDate: data.freightDate,
