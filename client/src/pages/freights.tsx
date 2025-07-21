@@ -107,6 +107,8 @@ export default function Freights() {
       return response;
     },
     onSuccess: (data) => {
+      console.log('[FRONTEND] Resposta da API:', data);
+      console.log('[FRONTEND] Tipos:', typeof data.pricePerKm, typeof data.totalValue);
       setCalculatedPrice(data);
       form.setValue("pricePerKm", data.pricePerKm);
       form.setValue("totalValue", data.totalValue);
@@ -462,13 +464,13 @@ export default function Freights() {
                       <div>
                         <span className="text-gray-600">Preço por Km:</span>
                         <div className="font-medium text-green-800">
-                          {CURRENCY_FORMAT.format(calculatedPrice.pricePerKm)}
+                          {CURRENCY_FORMAT.format(Number(calculatedPrice.pricePerKm) || 0)}
                         </div>
                       </div>
                       <div>
                         <span className="text-gray-600">Valor Total:</span>
                         <div className="font-bold text-green-800 text-lg">
-                          {CURRENCY_FORMAT.format(calculatedPrice.totalValue)}
+                          {CURRENCY_FORMAT.format(Number(calculatedPrice.totalValue) || 0)}
                         </div>
                       </div>
                     </div>
