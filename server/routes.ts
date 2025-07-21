@@ -518,9 +518,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get freights by date range - MUST be before :id route
+  app.get('/api/freights/reports', isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate, status } = req.query;
+      
+      console.log(`[FREIGHT REPORTS API] Received request: startDate=${startDate}, endDate=${endDate}, status=${status}`);
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "Start date and end date are required" });
+      }
+      
+      const freights = await storage.getFreightsByDateRange(
+        startDate as string, 
+        endDate as string, 
+        status as string || undefined
+      );
+      
+      console.log(`[FREIGHT REPORTS API] Returning ${freights.length} freights`);
+      res.json(freights);
+    } catch (error) {
+      console.error("Error fetching freight reports:", error);
+      res.status(500).json({ message: "Failed to fetch freight reports" });
+    }
+  });
+
   app.get('/api/freights/:id', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      
+      // Validate that id is a valid number
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid freight ID" });
+      }
+      
       const freight = await storage.getFreight(id);
       
       if (!freight) {
@@ -638,26 +669,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get freights by date range
-  app.get('/api/freights/reports', isAuthenticated, async (req, res) => {
-    try {
-      const { startDate, endDate, status } = req.query;
-      
-      if (!startDate || !endDate) {
-        return res.status(400).json({ message: "Start date and end date are required" });
-      }
-      
-      const freights = await storage.getFreightsByDateRange(
-        startDate as string, 
-        endDate as string, 
-        status as string || undefined
-      );
-      res.json(freights);
-    } catch (error) {
-      console.error("Error fetching freight reports:", error);
-      res.status(500).json({ message: "Failed to fetch freight reports" });
-    }
-  });
+
 
   const httpServer = createServer(app);
   return httpServer;

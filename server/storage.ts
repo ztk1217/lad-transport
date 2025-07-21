@@ -747,7 +747,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getFreightsByDateRange(startDate: string, endDate: string, status?: string): Promise<FreightWithRelations[]> {
-    let query = db
+    console.log(`[FREIGHT REPORTS] Searching freights from ${startDate} to ${endDate}${status ? ` with status ${status}` : ''}`);
+    
+    let whereConditions = and(
+      gte(freights.freightDate, startDate),
+      lte(freights.freightDate, endDate)
+    );
+
+    if (status && status !== '') {
+      whereConditions = and(
+        gte(freights.freightDate, startDate),
+        lte(freights.freightDate, endDate),
+        eq(freights.status, status)
+      );
+    }
+
+    const freightsQuery = await db
       .select({
         freight: freights,
         driver: drivers,
@@ -756,29 +771,15 @@ export class DatabaseStorage implements IStorage {
       .from(freights)
       .leftJoin(drivers, eq(freights.driverId, drivers.id))
       .leftJoin(vehicles, eq(freights.vehicleId, vehicles.id))
-      .where(
-        and(
-          gte(freights.freightDate, startDate),
-          lte(freights.freightDate, endDate)
-        )
-      );
+      .where(whereConditions)
+      .orderBy(desc(freights.freightDate));
 
-    if (status) {
-      query = query.where(
-        and(
-          gte(freights.freightDate, startDate),
-          lte(freights.freightDate, endDate),
-          eq(freights.status, status)
-        )
-      );
-    }
-
-    const freightsQuery = await query.orderBy(desc(freights.freightDate));
+    console.log(`[FREIGHT REPORTS] Found ${freightsQuery.length} freights`);
 
     return freightsQuery.map(row => ({
       ...row.freight,
-      driver: row.driver,
-      vehicle: row.vehicle,
+      driver: row.driver || undefined,
+      vehicle: row.vehicle || undefined,
     }));
   }
 
