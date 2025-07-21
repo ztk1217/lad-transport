@@ -195,7 +195,9 @@ export default function Freights() {
   });
 
   const handleSubmit = (data: FreightFormData) => {
-    console.log('[FRONTEND] Tentando criar frete:', data);
+    console.log('[FRONTEND] handleSubmit chamado com dados:', data);
+    console.log('[FRONTEND] Form errors:', form.formState.errors);
+    console.log('[FRONTEND] Form isValid:', form.formState.isValid);
     createFreightMutation.mutate(data);
   };
 
@@ -560,10 +562,6 @@ export default function Freights() {
                 <Button 
                   type="submit" 
                   disabled={createFreightMutation.isPending}
-                  onClick={() => {
-                    console.log('[FRONTEND] Clique no botão. calculatedPrice:', calculatedPrice);
-                    console.log('[FRONTEND] Form values:', form.getValues());
-                  }}
                 >
                   {createFreightMutation.isPending ? "Lançando..." : "Lançar Frete"}
                 </Button>
