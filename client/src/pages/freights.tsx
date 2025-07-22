@@ -593,10 +593,16 @@ export default function Freights() {
                       <FormLabel>Quilometragem</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
                           placeholder="Ex: 150"
                           {...field}
-                          onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value.replace(/[^0-9]/g, '');
+                            field.onChange(value ? parseInt(value) : 0);
+                          }}
                         />
                       </FormControl>
                       <FormMessage />
