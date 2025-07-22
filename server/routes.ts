@@ -925,11 +925,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { username, password } = req.body;
       
-      // Simple admin login - in production use proper authentication
+      // Check built-in admin first
       if (username === 'admin' && password === 'admin123') {
         res.json({ 
           token: 'admin-token-123',
           user: { username: 'admin', role: 'super_admin' }
+        });
+        return;
+      }
+      
+      // Check created admin users
+      const user = await storage.getAdminUserByUsername(username);
+      if (user && user.password === password && user.isActive === 'true') {
+        res.json({ 
+          token: 'admin-token-123',
+          user: { username: user.username, role: user.role }
         });
       } else {
         res.status(401).json({ message: 'Credenciais inválidas' });
@@ -942,23 +952,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/admin/users', adminAuth, async (req, res) => {
     try {
-      // Simple mock users - in production integrate with real user database
-      const users = [
-        {
-          id: '1',
-          username: 'operator1',
-          role: 'operator',
-          isActive: 'true',
-          createdAt: new Date().toISOString()
-        },
-        {
-          id: '2',
-          username: 'viewer1',
-          role: 'viewer',
-          isActive: 'true',
-          createdAt: new Date().toISOString()
-        }
-      ];
+      const users = await storage.getAllAdminUsers();
       res.json(users);
     } catch (error) {
       console.error('Error fetching users:', error);
@@ -970,14 +964,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { username, password, role, isActive } = req.body;
       
-      // Create new user - in production hash password and save to database
-      const newUser = {
-        id: Date.now().toString(),
+      // Check if username already exists
+      const existingUser = await storage.getAdminUserByUsername(username);
+      if (existingUser) {
+        return res.status(400).json({ message: 'Username já existe' });
+      }
+      
+      const newUser = await storage.createAdminUser({
         username,
+        password,
         role,
-        isActive: isActive || 'true',
-        createdAt: new Date().toISOString()
-      };
+        isActive: isActive || 'true'
+      });
       
       res.status(201).json(newUser);
     } catch (error) {
@@ -991,12 +989,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const { isActive } = req.body;
       
-      // Toggle user status - in production update database
-      res.json({ 
-        id, 
-        isActive,
-        message: 'Status atualizado com sucesso' 
-      });
+      const updatedUser = await storage.updateAdminUserStatus(id, isActive);
+      res.json(updatedUser);
     } catch (error) {
       console.error('Error toggling user status:', error);
       res.status(500).json({ message: 'Erro ao atualizar status' });
@@ -1007,7 +1001,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       
-      // Delete user - in production remove from database
+      await storage.deleteAdminUser(id);
       res.json({ message: 'Usuário removido com sucesso' });
     } catch (error) {
       console.error('Error deleting user:', error);

@@ -137,6 +137,8 @@ The system manages six core entities:
 - **New Login Design**: Modern LAD TRANSPORTE branded login page with dark theme and orange accents
 - **User Management System**: Three-tier permission system (viewer, operator, admin) with admin panel for user creation and management
 - **Admin Authentication**: Secure admin login system with Bearer token authentication for user management operations
+- **Persistent User Storage**: In-memory storage system for administrative users with full CRUD operations (create, read, update, delete)
+- **Multi-Level Login System**: Support for built-in admin (admin/admin123) and created users with role-based authentication
 
 ## Changelog
 - June 27, 2025. Initial setup

@@ -43,6 +43,26 @@ import {
 import { db } from "./db";
 import { eq, desc, like, and, count, sql, or, sum, gte, lte, ilike } from "drizzle-orm";
 
+// In-memory storage for admin users (temporary solution)
+let adminUsers: any[] = [
+  {
+    id: '1',
+    username: 'operator1',
+    password: 'op123',
+    role: 'operator',
+    isActive: 'true',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: '2',
+    username: 'viewer1',
+    password: 'view123',
+    role: 'viewer',
+    isActive: 'true',
+    createdAt: new Date().toISOString()
+  }
+];
+
 export interface IStorage {
   // User operations (mandatory for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
@@ -1371,6 +1391,48 @@ export class DatabaseStorage implements IStorage {
         expenses: item.expenses,
         profit: item.revenue - item.expenses
       }));
+  }
+
+  // Admin user operations (in-memory storage)
+  async getAllAdminUsers(): Promise<any[]> {
+    return adminUsers;
+  }
+
+  async getAdminUserByUsername(username: string): Promise<any | undefined> {
+    return adminUsers.find(user => user.username === username);
+  }
+
+  async createAdminUser(userData: any): Promise<any> {
+    const newUser = {
+      id: Date.now().toString(),
+      username: userData.username,
+      password: userData.password, // In production, hash this
+      role: userData.role,
+      isActive: userData.isActive || 'true',
+      createdAt: new Date().toISOString()
+    };
+    
+    adminUsers.push(newUser);
+    return newUser;
+  }
+
+  async updateAdminUserStatus(id: string, isActive: string): Promise<any> {
+    const userIndex = adminUsers.findIndex(user => user.id === id);
+    if (userIndex === -1) {
+      throw new Error('User not found');
+    }
+    
+    adminUsers[userIndex].isActive = isActive;
+    return adminUsers[userIndex];
+  }
+
+  async deleteAdminUser(id: string): Promise<void> {
+    const userIndex = adminUsers.findIndex(user => user.id === id);
+    if (userIndex === -1) {
+      throw new Error('User not found');
+    }
+    
+    adminUsers.splice(userIndex, 1);
   }
 }
 
