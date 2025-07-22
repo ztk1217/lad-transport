@@ -30,7 +30,10 @@ function createWindow() {
     // Open DevTools in development
     mainWindow.webContents.openDevTools();
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/public/index.html'));
+    // Production mode - serve the built files
+    const serve = require('electron-serve');
+    const loadURL = serve({ directory: path.join(__dirname, '../dist/public') });
+    loadURL(mainWindow);
   }
 
   // Show window when ready to prevent visual flash

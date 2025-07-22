@@ -1,0 +1,129 @@
+====================================
+   LAD TRANSPORTE - VERSÃO DESKTOP
+====================================
+
+🖥️  SISTEMA DE GESTÃO DE TRANSPORTES
+📅 Versão Desktop 1.0 - Julho 2025
+
+====================================
+   COMO INSTALAR E USAR
+====================================
+
+1. DOWNLOAD COMPLETO
+   ✅ Você baixou a versão completa
+   ✅ Todos os arquivos necessários incluídos
+   ✅ Funciona offline (sem internet)
+
+2. INSTALAÇÃO (SIMPLES)
+   👉 Extraia esta pasta para onde quiser
+   👉 Exemplo: C:\LAD-TRANSPORTE\
+   👉 Não precisa instalar nada adicional
+
+3. COMO EXECUTAR
+   👉 Duplo clique em: start.bat
+   👉 Aguarde o programa abrir
+   👉 Use normalmente como qualquer programa
+
+4. PRIMEIRO USO
+   👉 Login: admin
+   👉 Senha: admin123
+   👉 Seus dados ficam salvos no computador
+
+====================================
+   VANTAGENS DESTA VERSÃO
+====================================
+
+💰 CUSTO ZERO
+   ❌ Sem mensalidade
+   ❌ Sem hospedagem
+   ❌ Sem custos escondidos
+
+🔒 DADOS SEGUROS
+   ✅ Salvos no seu computador
+   ✅ Backup automático local
+   ✅ Controle total dos dados
+
+⚡ PERFORMANCE
+   ✅ Mais rápido que versão web
+   ✅ Funciona sem internet
+   ✅ Não trava nem fica lento
+
+🛠️ FACILIDADE
+   ✅ Interface idêntica à web
+   ✅ Todas as funcionalidades
+   ✅ Fácil de usar
+
+====================================
+   DADOS E BACKUP
+====================================
+
+📁 LOCALIZAÇÃO DOS DADOS:
+   C:\Users\[seu-usuario]\AppData\Local\LAD-TRANSPORTE\
+
+💾 BACKUP AUTOMÁTICO:
+   ✅ Dados salvos automaticamente
+   ✅ Para backup manual: copie a pasta acima
+   ✅ Para restaurar: cole a pasta no lugar
+
+====================================
+   FUNCIONALIDADES INCLUÍDAS
+====================================
+
+📊 DASHBOARD
+   ✅ KPIs em tempo real
+   ✅ Gráficos financeiros
+   ✅ Resumo operacional
+
+👥 GESTÃO
+   ✅ Clientes e fornecedores
+   ✅ Motoristas e veículos  
+   ✅ Pedidos e fretes
+
+💰 FINANCEIRO
+   ✅ Controle de despesas
+   ✅ Relatórios financeiros
+   ✅ Exportação Excel
+
+📋 RELATÓRIOS
+   ✅ Relatórios completos
+   ✅ Exportação Excel/PDF
+   ✅ Filtros personalizados
+
+====================================
+   SUPORTE E PROBLEMAS
+====================================
+
+❓ DÚVIDAS COMUNS:
+
+"Não abre o programa"
+👉 Execute como administrador
+👉 Verifique antivírus
+👉 Reinstale em pasta diferente
+
+"Perdeu dados"
+👉 Verifique pasta AppData\Local\LAD-TRANSPORTE
+👉 Restaure backup se tiver
+
+"Programa lento"
+👉 Feche outros programas
+👉 Reinicie o computador
+👉 Verifique espaço em disco
+
+====================================
+   ECONOMIA GARANTIDA
+====================================
+
+💡 COMPARAÇÃO DE CUSTOS (3 anos):
+
+VERSÃO WEB:
+❌ R$ 30-50/mês x 36 meses = R$ 1.080-1.800
+
+VERSÃO DESKTOP:
+✅ R$ 0 total = ECONOMIA DE R$ 1.080-1.800!
+
+====================================
+
+🎉 PARABÉNS! 
+Você economizou milhares de reais com esta versão desktop!
+
+LAD TRANSPORTE - Sistema completo, custo zero!
