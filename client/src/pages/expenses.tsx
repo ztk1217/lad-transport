@@ -47,7 +47,9 @@ import {
   Receipt,
   Fuel,
   Settings,
-  Banknote
+  Banknote,
+  Check,
+  X
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -250,6 +252,48 @@ export default function Expenses() {
     },
   });
 
+  const approveExpenseMutation = useMutation({
+    mutationFn: async (expenseId: number) => {
+      const response = await apiRequest("PATCH", `/api/expenses/${expenseId}/approve`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({
+        title: "Sucesso",
+        description: "Despesa aprovada com sucesso!",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: "Falha ao aprovar despesa. Tente novamente.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const rejectExpenseMutation = useMutation({
+    mutationFn: async (expenseId: number) => {
+      const response = await apiRequest("PATCH", `/api/expenses/${expenseId}/reject`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({
+        title: "Sucesso",
+        description: "Despesa rejeitada!",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: "Falha ao rejeitar despesa. Tente novamente.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleExport = async () => {
     try {
       const response = await fetch('/api/export/expenses', {
@@ -286,7 +330,9 @@ export default function Expenses() {
   const getStatusBadge = (status: string) => {
     const statusConfig = {
       pending: { label: "Pendente", className: "bg-yellow-100 text-yellow-800" },
-      paid: { label: "Pago", className: "bg-green-100 text-green-800" },
+      approved: { label: "Aprovada", className: "bg-green-100 text-green-800" },
+      rejected: { label: "Rejeitada", className: "bg-red-100 text-red-800" },
+      paid: { label: "Pago", className: "bg-blue-100 text-blue-800" },
       overdue: { label: "Atrasado", className: "bg-red-100 text-red-800" },
     };
     
@@ -662,6 +708,30 @@ export default function Expenses() {
                       <div className="font-semibold text-lg">R$ {expense.amount}</div>
                       {getStatusBadge(expense.status)}
                     </div>
+                    {expense.status === 'pending' && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-green-600 border-green-600 hover:bg-green-50"
+                          onClick={() => approveExpenseMutation.mutate(expense.id)}
+                          disabled={approveExpenseMutation.isPending}
+                        >
+                          <Check className="h-4 w-4" />
+                          Aprovar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-red-600 border-red-600 hover:bg-red-50"
+                          onClick={() => rejectExpenseMutation.mutate(expense.id)}
+                          disabled={rejectExpenseMutation.isPending}
+                        >
+                          <X className="h-4 w-4" />
+                          Rejeitar
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

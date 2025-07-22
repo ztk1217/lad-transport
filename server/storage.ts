@@ -1135,6 +1135,24 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(desc(expenses.expenseDate));
   }
+
+  async approveExpense(id: number): Promise<Expense> {
+    const [expense] = await db
+      .update(expenses)
+      .set({ status: 'approved', updatedAt: new Date() })
+      .where(eq(expenses.id, id))
+      .returning();
+    return expense;
+  }
+
+  async rejectExpense(id: number): Promise<Expense> {
+    const [expense] = await db
+      .update(expenses)
+      .set({ status: 'rejected', updatedAt: new Date() })
+      .where(eq(expenses.id, id))
+      .returning();
+    return expense;
+  }
 }
 
 export const storage = new DatabaseStorage();

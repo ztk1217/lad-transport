@@ -828,6 +828,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch('/api/expenses/:id/approve', isAuthenticated, async (req, res) => {
+    try {
+      const expenseId = parseInt(req.params.id);
+      const expense = await storage.approveExpense(expenseId);
+      res.json(expense);
+    } catch (error) {
+      console.error('Error approving expense:', error);
+      res.status(500).json({ message: 'Failed to approve expense' });
+    }
+  });
+
+  app.patch('/api/expenses/:id/reject', isAuthenticated, async (req, res) => {
+    try {
+      const expenseId = parseInt(req.params.id);
+      const expense = await storage.rejectExpense(expenseId);
+      res.json(expense);
+    } catch (error) {
+      console.error('Error rejecting expense:', error);
+      res.status(500).json({ message: 'Failed to reject expense' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -328,7 +328,7 @@ export const expenses = pgTable("expenses", {
   category: varchar("category", { length: 100 }).notNull(), // combustível, manutenção, pedágio, etc.
   expenseDate: date("expense_date").notNull(),
   paymentDate: date("payment_date"),
-  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending, paid, overdue
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending, approved, rejected, paid, overdue
   invoiceNumber: varchar("invoice_number", { length: 100 }),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
