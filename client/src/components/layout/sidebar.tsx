@@ -15,8 +15,10 @@ import {
   DollarSign,
   FileText,
   LogOut,
-  Receipt
+  Receipt,
+  Settings
 } from "lucide-react";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: BarChart3 },
@@ -104,14 +106,17 @@ export default function Sidebar() {
                user?.role === 'operator' ? 'Operador' : 'Visualizador'}
             </p>
           </div>
-          <Button 
-            variant="ghost" 
-            size="sm"
-            onClick={handleLogout}
-            className="text-gray-400 hover:text-gray-600 p-1"
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
+          <div className="flex gap-1">
+            <ThemeToggle />
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={handleLogout}
+              className="text-gray-400 hover:text-gray-600 p-1"
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
     </div>

@@ -910,6 +910,101 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin routes for user management
+  app.post('/api/admin/login', async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      // Simple admin login - in production use proper authentication
+      if (username === 'admin' && password === 'admin123') {
+        res.json({ 
+          token: 'admin-token-123',
+          user: { username: 'admin', role: 'super_admin' }
+        });
+      } else {
+        res.status(401).json({ message: 'Credenciais inválidas' });
+      }
+    } catch (error) {
+      console.error('Error in admin login:', error);
+      res.status(500).json({ message: 'Erro interno do servidor' });
+    }
+  });
+
+  app.get('/api/admin/users', async (req, res) => {
+    try {
+      // Simple mock users - in production integrate with real user database
+      const users = [
+        {
+          id: '1',
+          username: 'operator1',
+          role: 'operator',
+          isActive: 'true',
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: '2',
+          username: 'viewer1',
+          role: 'viewer',
+          isActive: 'true',
+          createdAt: new Date().toISOString()
+        }
+      ];
+      res.json(users);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      res.status(500).json({ message: 'Erro ao buscar usuários' });
+    }
+  });
+
+  app.post('/api/admin/users', async (req, res) => {
+    try {
+      const { username, password, role, isActive } = req.body;
+      
+      // Create new user - in production hash password and save to database
+      const newUser = {
+        id: Date.now().toString(),
+        username,
+        role,
+        isActive: isActive || 'true',
+        createdAt: new Date().toISOString()
+      };
+      
+      res.status(201).json(newUser);
+    } catch (error) {
+      console.error('Error creating user:', error);
+      res.status(500).json({ message: 'Erro ao criar usuário' });
+    }
+  });
+
+  app.patch('/api/admin/users/:id/toggle-status', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isActive } = req.body;
+      
+      // Toggle user status - in production update database
+      res.json({ 
+        id, 
+        isActive,
+        message: 'Status atualizado com sucesso' 
+      });
+    } catch (error) {
+      console.error('Error toggling user status:', error);
+      res.status(500).json({ message: 'Erro ao atualizar status' });
+    }
+  });
+
+  app.delete('/api/admin/users/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Delete user - in production remove from database
+      res.json({ message: 'Usuário removido com sucesso' });
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      res.status(500).json({ message: 'Erro ao remover usuário' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

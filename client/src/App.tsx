@@ -4,6 +4,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import NewLanding from "@/pages/new-landing";
+import AdminLogin from "@/pages/admin-login";
+import AdminPanel from "@/pages/admin";
 import Landing from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
 import Tracking from "@/pages/tracking";
@@ -22,10 +25,20 @@ import Sidebar from "@/components/layout/sidebar";
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
+  // Check if accessing admin routes
+  const currentPath = window.location.pathname;
+  if (currentPath === "/admin-login") {
+    return <AdminLogin />;
+  }
+  if (currentPath === "/admin") {
+    return <AdminPanel />;
+  }
+
   if (isLoading || !isAuthenticated) {
     return (
       <Switch>
-        <Route path="/" component={Landing} />
+        <Route path="/" component={NewLanding} />
+        <Route path="/admin-login" component={AdminLogin} />
         <Route component={NotFound} />
       </Switch>
     );
