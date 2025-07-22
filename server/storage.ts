@@ -1100,6 +1100,9 @@ export class DatabaseStorage implements IStorage {
     return expense;
   }
 
+  async deleteExpense(id: number): Promise<void> {
+    await db.delete(expenses).where(eq(expenses.id, id));
+  }
 
 
   async getExpensesByDateRange(startDate: string, endDate: string): Promise<ExpenseWithSupplier[]> {
