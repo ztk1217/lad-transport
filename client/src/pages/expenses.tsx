@@ -169,6 +169,26 @@ export default function Expenses() {
 
   const { data: expensesData, isLoading: expensesLoading, error } = useQuery({
     queryKey: ["/api/expenses", { search: searchQuery, category: selectedCategory, status: selectedStatus }],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        limit: "50",
+        offset: "0",
+      });
+      
+      if (searchQuery) params.append("search", searchQuery);
+      if (selectedCategory && selectedCategory !== "all") params.append("category", selectedCategory);
+      if (selectedStatus && selectedStatus !== "all") params.append("status", selectedStatus);
+      
+      const url = `/api/expenses?${params.toString()}`;
+      const response = await fetch(url, { credentials: "include" });
+      
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`${response.status}: ${text}`);
+      }
+      
+      return response.json();
+    },
     retry: false,
   });
 
