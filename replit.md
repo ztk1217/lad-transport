@@ -139,6 +139,9 @@ The system manages six core entities:
 - **Admin Authentication**: Secure admin login system with Bearer token authentication for user management operations
 - **Persistent User Storage**: In-memory storage system for administrative users with full CRUD operations (create, read, update, delete)
 - **Multi-Level Login System**: Support for built-in admin (admin/admin123) and created users with role-based authentication
+- **Expense Report Export**: Fixed and implemented complete Excel export functionality for expenses with proper Portuguese formatting and all data fields
+- **Production Build System**: Complete build system configured with optimized frontend (1.1MB) and backend (112KB) for deployment
+- **VPS Deployment Guide**: Comprehensive deployment documentation created specifically for Hostinger VPS hosting with Node.js, PostgreSQL, PM2, and Nginx configuration
 
 ## Changelog
 - June 27, 2025. Initial setup
@@ -146,3 +149,4 @@ The system manages six core entities:
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
+Deployment preference: Hostinger VPS with complete Node.js/PostgreSQL setup.
