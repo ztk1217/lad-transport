@@ -81,6 +81,14 @@
     @apply bg-primary hover:bg-[hsl(207,90%,48%)] text-primary-foreground;
   }
   
+  .lad-sidebar-link {
+    @apply flex items-center space-x-3 px-3 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white rounded-lg transition-colors cursor-pointer;
+  }
+  
+  .lad-sidebar-link-active {
+    @apply flex items-center space-x-3 px-3 py-2 bg-primary text-white rounded-lg cursor-pointer;
+  }
+  
   .lad-status-pending {
     @apply bg-yellow-100 text-yellow-800 border-yellow-200;
   }

@@ -910,6 +910,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin middleware for authentication
+  const adminAuth = (req: any, res: any, next: any) => {
+    const token = req.headers.authorization?.replace('Bearer ', '');
+    if (token === 'admin-token-123') {
+      next();
+    } else {
+      res.status(401).json({ message: 'Acesso negado' });
+    }
+  };
+
   // Admin routes for user management
   app.post('/api/admin/login', async (req, res) => {
     try {
@@ -930,7 +940,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/admin/users', async (req, res) => {
+  app.get('/api/admin/users', adminAuth, async (req, res) => {
     try {
       // Simple mock users - in production integrate with real user database
       const users = [
@@ -956,7 +966,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/admin/users', async (req, res) => {
+  app.post('/api/admin/users', adminAuth, async (req, res) => {
     try {
       const { username, password, role, isActive } = req.body;
       
@@ -976,7 +986,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/admin/users/:id/toggle-status', async (req, res) => {
+  app.patch('/api/admin/users/:id/toggle-status', adminAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const { isActive } = req.body;
@@ -993,7 +1003,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/admin/users/:id', async (req, res) => {
+  app.delete('/api/admin/users/:id', adminAuth, async (req, res) => {
     try {
       const { id } = req.params;
       

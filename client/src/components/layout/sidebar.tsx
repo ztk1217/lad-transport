@@ -50,16 +50,16 @@ export default function Sidebar() {
   };
 
   return (
-    <div className="hidden md:flex fixed left-0 top-0 h-full w-64 bg-white shadow-lg z-40 flex-col">
+    <div className="hidden md:flex fixed left-0 top-0 h-full w-64 bg-white dark:bg-gray-900 shadow-lg z-40 flex-col">
       {/* Company Header */}
-      <div className="p-6 border-b border-gray-200">
+      <div className="p-6 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center space-x-3">
           <div className="bg-primary text-white rounded-lg w-10 h-10 flex items-center justify-center">
             <Truck className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="font-bold text-lg text-gray-900">LAD TRANSPORTE</h1>
-            <p className="text-xs text-gray-500">Sistema de Gestão</p>
+            <h1 className="font-bold text-lg text-gray-900 dark:text-white">LAD TRANSPORTE</h1>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Sistema de Gestão</p>
           </div>
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function Sidebar() {
       </nav>
       
       {/* User Profile */}
-      <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200">
+      <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200 dark:border-gray-700">
         <div className="flex items-center space-x-3 p-3">
           <Avatar className="w-8 h-8">
             <AvatarImage src={user?.profileImageUrl || ""} alt={user?.firstName || ""} />

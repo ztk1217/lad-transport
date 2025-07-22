@@ -63,15 +63,35 @@ export default function AdminPanel() {
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["/api/admin/users"],
+    queryFn: async () => {
+      const response = await fetch("/api/admin/users", {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        throw new Error('Failed to fetch users');
+      }
+      return response.json();
+    },
     retry: false,
   });
 
   const createUserMutation = useMutation({
     mutationFn: async (userData: UserFormData) => {
-      return apiRequest("/api/admin/users", {
+      const response = await fetch("/api/admin/users", {
         method: "POST",
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(userData),
       });
+      if (!response.ok) {
+        throw new Error('Failed to create user');
+      }
+      return response.json();
     },
     onSuccess: () => {
       toast({
@@ -93,10 +113,18 @@ export default function AdminPanel() {
 
   const toggleUserStatusMutation = useMutation({
     mutationFn: async ({ userId, isActive }: { userId: string; isActive: string }) => {
-      return apiRequest(`/api/admin/users/${userId}/toggle-status`, {
+      const response = await fetch(`/api/admin/users/${userId}/toggle-status`, {
         method: "PATCH",
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({ isActive }),
       });
+      if (!response.ok) {
+        throw new Error('Failed to update user status');
+      }
+      return response.json();
     },
     onSuccess: () => {
       toast({
@@ -116,9 +144,17 @@ export default function AdminPanel() {
 
   const deleteUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      return apiRequest(`/api/admin/users/${userId}`, {
+      const response = await fetch(`/api/admin/users/${userId}`, {
         method: "DELETE",
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
+          'Content-Type': 'application/json',
+        },
       });
+      if (!response.ok) {
+        throw new Error('Failed to delete user');
+      }
+      return response.json();
     },
     onSuccess: () => {
       toast({

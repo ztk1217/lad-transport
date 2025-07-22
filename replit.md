@@ -133,6 +133,10 @@ The system manages six core entities:
 - **Authentic Revenue**: Monthly revenue combines delivered orders and approved freights for accurate financial tracking
 - **Clean UI Labels**: Replaced misleading comparison texts with descriptive subtitles (e.g., "Entregas concluídas", "Total do mês atual")
 - **Report Page Cleanup**: Removed all fake metrics from reports page, showing only real data or "Dados em desenvolvimento" for features not yet implemented
+- **Dark/Light Theme System**: Complete dual theme implementation with orange primary color and context provider for theme management
+- **New Login Design**: Modern LAD TRANSPORTE branded login page with dark theme and orange accents
+- **User Management System**: Three-tier permission system (viewer, operator, admin) with admin panel for user creation and management
+- **Admin Authentication**: Secure admin login system with Bearer token authentication for user management operations
 
 ## Changelog
 - June 27, 2025. Initial setup
