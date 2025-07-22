@@ -1,9 +1,37 @@
 const { app, BrowserWindow, Menu, shell } = require('electron');
 const path = require('path');
+const { spawn } = require('child_process');
 const isDev = process.env.NODE_ENV === 'development';
+
+// Keep server process reference
+let serverProcess;
 
 // Keep a global reference of the window object
 let mainWindow;
+
+function startServer() {
+  console.log('Iniciando servidor desktop...');
+  
+  // Start the desktop server
+  serverProcess = spawn('node', ['server-desktop.js'], {
+    cwd: __dirname,
+    stdio: 'pipe'
+  });
+  
+  serverProcess.stdout.on('data', (data) => {
+    console.log(`Server: ${data.toString().trim()}`);
+  });
+  
+  serverProcess.stderr.on('data', (data) => {
+    console.error(`Server Error: ${data.toString().trim()}`);
+  });
+  
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve();
+    }, 2000); // Wait 2 seconds for server to start
+  });
+}
 
 function createWindow() {
   // Create the browser window
@@ -24,16 +52,11 @@ function createWindow() {
     titleBarStyle: 'default'
   });
 
-  // Load the app
+  // Load the app from local server
+  mainWindow.loadURL('http://127.0.0.1:5000');
+  
   if (isDev) {
-    mainWindow.loadURL('http://localhost:5000');
-    // Open DevTools in development
     mainWindow.webContents.openDevTools();
-  } else {
-    // Production mode - serve the built files
-    const serve = require('electron-serve');
-    const loadURL = serve({ directory: path.join(__dirname, '../dist/public') });
-    loadURL(mainWindow);
   }
 
   // Show window when ready to prevent visual flash
@@ -147,10 +170,17 @@ function createMenu() {
 }
 
 // App event listeners
-app.whenReady().then(createWindow);
+app.whenReady().then(async () => {
+  await startServer();
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
-  // On macOS, keep app running even when all windows are closed
+  // Kill server process
+  if (serverProcess) {
+    serverProcess.kill();
+  }
+  
   if (process.platform !== 'darwin') {
     app.quit();
   }

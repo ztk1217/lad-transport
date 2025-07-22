@@ -1,0 +1,24 @@
+{
+  "name": "lad-transporte-desktop",
+  "version": "1.0.0",
+  "description": "LAD TRANSPORTE - Sistema de Gestão Desktop",
+  "main": "main.js",
+  "type": "module",
+  "author": "LAD TRANSPORTE",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.2.0",
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1",
+    "cors": "^2.8.5",
+    "date-fns": "^3.6.0",
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "electron": "^32.0.0"
+  }
+}

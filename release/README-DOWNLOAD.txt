@@ -8,8 +8,9 @@
    ARQUIVOS GERADOS
 ==========================================
 
-📦 LAD-TRANSPORTE-Desktop-v1.0.zip (28MB)
-   👉 Esta é a versão completa para download
+📦 LAD-TRANSPORTE-Desktop-NATIVO-v1.0.tar.gz (28MB)
+   👉 Versão PROGRAMA NATIVO para Windows
+   👉 Abre como aplicativo real (não no navegador)
    👉 Contém todos os arquivos necessários
    👉 Pronta para usar em qualquer PC Windows
 
@@ -22,11 +23,11 @@
    COMO INSTALAR NO WINDOWS
 ==========================================
 
-OPÇÃO 1: DOWNLOAD COMPLETO
-1️⃣ Baixe: LAD-TRANSPORTE-Desktop-v1.0.zip
+OPÇÃO 1: PROGRAMA NATIVO (RECOMENDADO)
+1️⃣ Baixe: LAD-TRANSPORTE-Desktop-NATIVO-v1.0.tar.gz
 2️⃣ Extraia para: C:\LAD-TRANSPORTE\
-3️⃣ Execute: start.bat
-4️⃣ Pronto! Sistema funcionando
+3️⃣ Execute: start-electron.bat
+4️⃣ Pronto! Programa Windows funcionando
 
 OPÇÃO 2: PASTA DIRETA
 1️⃣ Copie a pasta: LAD-TRANSPORTE-Portable

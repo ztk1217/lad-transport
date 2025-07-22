@@ -19,11 +19,14 @@
    👉 Exemplo: C:\LAD-TRANSPORTE\
    👉 Não precisa instalar nada adicional
 
-3. COMO EXECUTAR
-   👉 OPÇÃO 1: Duplo clique em: start-simples.bat (RECOMENDADO)
-   👉 OPÇÃO 2: Duplo clique em: start.bat (avançado)
-   👉 Aguarde o programa abrir no navegador
-   👉 Use normalmente como qualquer programa
+3. COMO EXECUTAR - PROGRAMA NATIVO
+   👉 PROGRAMA REAL: Duplo clique em: start-electron.bat
+   👉 Abre como programa Windows nativo (sem navegador)
+   👉 Interface completa em janela própria
+   
+   ALTERNATIVAS:
+   👉 start-simples.bat (abre no navegador)
+   👉 start.bat (versão avançada)
 
 4. PRIMEIRO USO
    👉 Login: admin
