@@ -2,6 +2,15 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
+// Check if running in Electron (desktop mode)
+const isDesktop = process.env.ELECTRON || process.versions?.electron;
+
+if (isDesktop) {
+  console.log('🖥️  LAD TRANSPORTE Desktop Mode - Using SQLite database');
+} else {
+  console.log('🌐 LAD TRANSPORTE Web Mode - Using PostgreSQL database');
+}
+
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
