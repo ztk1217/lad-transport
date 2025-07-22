@@ -3,9 +3,12 @@
 ## 🚀 Guia Completo para VPS Hostinger
 
 ### Pré-requisitos
-- VPS Hostinger ativo
+- VPS Hostinger ativo (Ubuntu 22.04 LTS)
 - Acesso SSH configurado
 - Domínio apontado para o IP do VPS
+
+### Sistema Operacional
+O VPS Hostinger usa **Ubuntu 22.04 LTS** por padrão, que é ideal para nosso sistema Node.js + PostgreSQL.
 
 ## 1. PREPARAÇÃO DO SERVIDOR
 
@@ -16,9 +19,10 @@ ssh root@SEU_IP_VPS
 ssh username@SEU_IP_VPS
 ```
 
-### Atualizar sistema
+### Atualizar sistema Ubuntu
 ```bash
 sudo apt update && sudo apt upgrade -y
+sudo apt install curl wget git -y
 ```
 
 ### Instalar Node.js 20
