@@ -142,14 +142,14 @@ The system manages six core entities:
 - **Expense Report Export**: Fixed and implemented complete Excel export functionality for expenses with proper Portuguese formatting and all data fields
 - **Production Build System**: Complete build system configured with optimized frontend (1.1MB) and backend (112KB) for deployment
 - **VPS Deployment Guide**: Comprehensive deployment documentation created specifically for Hostinger VPS hosting with Node.js, PostgreSQL, PM2, and Nginx configuration
-- **Windows Desktop Version**: Started implementing Electron-based desktop application with SQLite database for offline operation and significant cost savings (R$ 1,000-1,900 over 3 years)
+- **VPS Hosting Focus**: Returning to web-based version for VPS deployment after desktop exploration
 
 ## Changelog
 - June 27, 2025. Initial setup
 - June 27, 2025. Added freight management system with automatic price calculation
-- July 22, 2025. Started Windows desktop version conversion using Electron + SQLite for cost-effective offline operation
+- July 22, 2025. Explored Windows desktop version but returned to VPS web hosting approach
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 Deployment preference: Hostinger VPS with complete Node.js/PostgreSQL setup.
-Interest in desktop version: Exploring Windows desktop application conversion options.
+Focus: Web-based application for VPS hosting, not desktop conversion.
