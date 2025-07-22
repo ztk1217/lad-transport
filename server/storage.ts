@@ -1153,6 +1153,101 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return expense;
   }
+
+  async getFinancialDataByMonths(months: number): Promise<any[]> {
+    // Get current date and calculate start date
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setMonth(startDate.getMonth() - months);
+    
+    // Format dates for SQL
+    const startDateStr = startDate.toISOString().split('T')[0];
+    const endDateStr = endDate.toISOString().split('T')[0];
+    
+
+
+    const [revenueResults, expenseResults] = await Promise.all([
+      db.execute(sql`
+        WITH monthly_data AS (
+          SELECT 
+            TO_CHAR(delivery_date, 'YYYY-MM') as month,
+            SUM(COALESCE(total_value::numeric, 0)) as revenue
+          FROM orders 
+          WHERE status = 'delivered' 
+            AND delivery_date >= ${startDateStr}
+            AND delivery_date <= ${endDateStr}
+          GROUP BY TO_CHAR(delivery_date, 'YYYY-MM')
+          
+          UNION ALL
+          
+          SELECT 
+            TO_CHAR(approved_at, 'YYYY-MM') as month,
+            SUM(COALESCE(total_value::numeric, 0)) as revenue
+          FROM freights 
+          WHERE status = 'approved' 
+            AND approved_at >= ${startDateStr}
+            AND approved_at <= ${endDateStr}
+          GROUP BY TO_CHAR(approved_at, 'YYYY-MM')
+        )
+        SELECT 
+          month,
+          SUM(revenue) as total_revenue
+        FROM monthly_data
+        GROUP BY month
+        ORDER BY month
+      `),
+      db.execute(sql`
+        SELECT 
+          TO_CHAR(expense_date, 'YYYY-MM') as month,
+          SUM(COALESCE(amount::numeric, 0)) as total_expenses
+        FROM expenses 
+        WHERE status = 'approved' 
+          AND expense_date >= ${startDateStr}
+          AND expense_date <= ${endDateStr}
+        GROUP BY TO_CHAR(expense_date, 'YYYY-MM')
+        ORDER BY month
+      `)
+    ]);
+
+    // Combine data by month
+    const monthlyData: { [key: string]: { month: string; revenue: number; expenses: number } } = {};
+    
+    // Initialize all months in range
+    for (let i = 0; i < months; i++) {
+      const date = new Date();
+      date.setMonth(date.getMonth() - i);
+      const monthKey = date.toISOString().substring(0, 7);
+      monthlyData[monthKey] = {
+        month: monthKey,
+        revenue: 0,
+        expenses: 0
+      };
+    }
+
+    // Add revenue data
+    revenueResults.rows.forEach((row: any) => {
+      if (monthlyData[row.month]) {
+        monthlyData[row.month].revenue = parseFloat(row.total_revenue) || 0;
+      }
+    });
+
+    // Add expense data
+    expenseResults.rows.forEach((row: any) => {
+      if (monthlyData[row.month]) {
+        monthlyData[row.month].expenses = parseFloat(row.total_expenses) || 0;
+      }
+    });
+
+    // Convert to array and sort
+    return Object.values(monthlyData)
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .map(item => ({
+        month: new Date(item.month + '-01').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }),
+        revenue: item.revenue,
+        expenses: item.expenses,
+        profit: item.revenue - item.expenses
+      }));
+  }
 }
 
 export const storage = new DatabaseStorage();

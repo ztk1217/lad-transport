@@ -850,6 +850,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Financial data endpoint for dashboard chart
+  app.get('/api/dashboard/financial-data', isAuthenticated, async (req, res) => {
+    try {
+      const { period = '6' } = req.query; // Last 6 months by default
+      const months = parseInt(period as string);
+      
+      const financialData = await storage.getFinancialDataByMonths(months);
+      res.json(financialData);
+    } catch (error) {
+      console.error('Error fetching financial data:', error);
+      res.status(500).json({ message: 'Failed to fetch financial data' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

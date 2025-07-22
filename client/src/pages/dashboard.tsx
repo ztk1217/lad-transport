@@ -5,6 +5,7 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 import Header from "@/components/layout/header";
 import KPICard from "@/components/dashboard/kpi-card";
 import PerformanceChart from "@/components/dashboard/performance-chart";
+import FinancialChart from "@/components/dashboard/financial-chart";
 import OrderTable from "@/components/orders/order-table";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,6 +113,11 @@ export default function Dashboard() {
             color="success"
             isLoading={kpisLoading}
           />
+        </div>
+
+        {/* Financial Chart */}
+        <div className="mb-6 md:mb-8">
+          <FinancialChart />
         </div>
 
         {/* Charts and Quick Actions */}
