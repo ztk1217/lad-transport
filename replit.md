@@ -150,3 +150,4 @@ The system manages six core entities:
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 Deployment preference: Hostinger VPS with complete Node.js/PostgreSQL setup.
+Interest in desktop version: Exploring Windows desktop application conversion options.
