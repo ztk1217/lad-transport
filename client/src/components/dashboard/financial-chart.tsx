@@ -22,11 +22,17 @@ export default function FinancialChart() {
     setStartDate(sixMonthsAgo.toISOString().split('T')[0]);
   }, []);
 
-  const { data: financialData, isLoading } = useQuery({
+  const { data: financialData, isLoading, refetch } = useQuery({
     queryKey: ["/api/dashboard/financial-data", { startDate, endDate, isCustomRange }],
     enabled: !!startDate && !!endDate,
     retry: false,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
+
+  // Debug logs
+  console.log("Financial Data:", financialData);
+  console.log("Start Date:", startDate, "End Date:", endDate, "Is Custom:", isCustomRange);
 
   if (isLoading) {
     return (
@@ -73,9 +79,11 @@ export default function FinancialChart() {
   const profitChange = currentProfit - previousProfit;
   const profitTrend = profitChange >= 0 ? 'up' : 'down';
 
-  const totalRevenue = financialData.reduce((sum, item) => sum + (item.revenue || 0), 0);
-  const totalExpenses = financialData.reduce((sum, item) => sum + (item.expenses || 0), 0);
+  const totalRevenue = financialData.reduce((sum, item) => sum + (parseFloat(item.revenue) || 0), 0);
+  const totalExpenses = financialData.reduce((sum, item) => sum + (parseFloat(item.expenses) || 0), 0);
   const totalProfit = totalRevenue - totalExpenses;
+
+  console.log("Totals calculated:", { totalRevenue, totalExpenses, totalProfit });
 
   // Calculate period info
   const getPeriodInfo = () => {

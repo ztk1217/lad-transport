@@ -1156,34 +1156,38 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getFinancialDataByDateRange(startDateStr: string, endDateStr: string): Promise<any[]> {
+    console.log(`[FINANCIAL DATA] Querying from ${startDateStr} to ${endDateStr}`);
+    
+    // First check what data we have
+    const freightCheck = await db.execute(sql`
+      SELECT COUNT(*) as count, status, approved_at 
+      FROM freights 
+      GROUP BY status, approved_at 
+      ORDER BY approved_at DESC LIMIT 5
+    `);
+    
+    const expenseCheck = await db.execute(sql`
+      SELECT COUNT(*) as count, status, expense_date 
+      FROM expenses 
+      GROUP BY status, expense_date 
+      ORDER BY expense_date DESC LIMIT 5
+    `);
+    
+    console.log(`[FINANCIAL DATA] Freight check:`, freightCheck.rows);
+    console.log(`[FINANCIAL DATA] Expense check:`, expenseCheck.rows);
+    
     const [revenueResults, expenseResults] = await Promise.all([
+      // Check revenue from orders and freights separately
       db.execute(sql`
-        WITH monthly_data AS (
-          SELECT 
-            TO_CHAR(delivery_date, 'YYYY-MM') as month,
-            SUM(COALESCE(value::numeric, 0)) as revenue
-          FROM orders 
-          WHERE status = 'delivered' 
-            AND delivery_date >= ${startDateStr}
-            AND delivery_date <= ${endDateStr}
-          GROUP BY TO_CHAR(delivery_date, 'YYYY-MM')
-          
-          UNION ALL
-          
-          SELECT 
-            TO_CHAR(approved_at, 'YYYY-MM') as month,
-            SUM(COALESCE(total_value::numeric, 0)) as revenue
-          FROM freights 
-          WHERE status = 'approved' 
-            AND approved_at >= ${startDateStr}
-            AND approved_at <= ${endDateStr}
-          GROUP BY TO_CHAR(approved_at, 'YYYY-MM')
-        )
         SELECT 
-          month,
-          SUM(revenue) as total_revenue
-        FROM monthly_data
-        GROUP BY month
+          TO_CHAR(approved_at, 'YYYY-MM') as month,
+          SUM(COALESCE(total_value::numeric, 0)) as total_revenue
+        FROM freights 
+        WHERE status = 'approved' 
+          AND approved_at IS NOT NULL
+          AND DATE(approved_at) >= ${startDateStr}::date
+          AND DATE(approved_at) <= ${endDateStr}::date
+        GROUP BY TO_CHAR(approved_at, 'YYYY-MM')
         ORDER BY month
       `),
       db.execute(sql`
@@ -1192,12 +1196,16 @@ export class DatabaseStorage implements IStorage {
           SUM(COALESCE(amount::numeric, 0)) as total_expenses
         FROM expenses 
         WHERE status = 'approved' 
-          AND expense_date >= ${startDateStr}
-          AND expense_date <= ${endDateStr}
+          AND expense_date IS NOT NULL
+          AND DATE(expense_date) >= ${startDateStr}::date
+          AND DATE(expense_date) <= ${endDateStr}::date
         GROUP BY TO_CHAR(expense_date, 'YYYY-MM')
         ORDER BY month
       `)
     ]);
+
+    console.log(`[FINANCIAL DATA] Revenue results:`, revenueResults.rows);
+    console.log(`[FINANCIAL DATA] Expense results:`, expenseResults.rows);
 
     // Process results same as existing function
     const revenueMap = new Map();
