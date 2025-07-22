@@ -1,11 +1,30 @@
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { TrendingUp, TrendingDown, DollarSign } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { TrendingUp, TrendingDown, DollarSign, Calendar, Search } from "lucide-react";
 
 export default function FinancialChart() {
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [isCustomRange, setIsCustomRange] = useState(false);
+
+  // Set default dates (last 6 months)
+  useEffect(() => {
+    const today = new Date();
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(today.getMonth() - 6);
+    
+    setEndDate(today.toISOString().split('T')[0]);
+    setStartDate(sixMonthsAgo.toISOString().split('T')[0]);
+  }, []);
+
   const { data: financialData, isLoading } = useQuery({
-    queryKey: ["/api/dashboard/financial-data"],
+    queryKey: ["/api/dashboard/financial-data", { startDate, endDate, isCustomRange }],
+    enabled: !!startDate && !!endDate,
     retry: false,
   });
 
@@ -58,6 +77,22 @@ export default function FinancialChart() {
   const totalExpenses = financialData.reduce((sum, item) => sum + (item.expenses || 0), 0);
   const totalProfit = totalRevenue - totalExpenses;
 
+  // Calculate period info
+  const getPeriodInfo = () => {
+    if (!startDate || !endDate) return "período selecionado";
+    
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    const diffTime = Math.abs(end.getTime() - start.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    
+    if (diffDays === 1) return "1 dia";
+    if (diffDays <= 7) return `${diffDays} dias`;
+    if (diffDays <= 31) return `${diffDays} dias`;
+    if (diffDays <= 365) return `${Math.ceil(diffDays / 30)} meses`;
+    return `${Math.ceil(diffDays / 365)} anos`;
+  };
+
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
@@ -81,22 +116,53 @@ export default function FinancialChart() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center justify-between">
+        <CardTitle className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <DollarSign className="h-5 w-5" />
-            Análise Financeira - Últimos 6 Meses
+            Análise Financeira
           </div>
-          <div className="flex items-center gap-4 text-sm">
-            <div className="flex items-center gap-1">
-              {profitTrend === 'up' ? (
-                <TrendingUp className="h-4 w-4 text-green-600" />
-              ) : (
-                <TrendingDown className="h-4 w-4 text-red-600" />
-              )}
-              <span className={profitTrend === 'up' ? 'text-green-600' : 'text-red-600'}>
-                {profitTrend === 'up' ? '+' : ''}R$ {profitChange.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-              </span>
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="start-date" className="text-sm font-normal">De:</Label>
+              <Input
+                id="start-date"
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setIsCustomRange(true);
+                }}
+                className="w-auto text-sm"
+              />
             </div>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="end-date" className="text-sm font-normal">Até:</Label>
+              <Input
+                id="end-date"
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setIsCustomRange(true);
+                }}
+                className="w-auto text-sm"
+              />
+            </div>
+            <Button 
+              size="sm" 
+              variant="outline"
+              onClick={() => {
+                const today = new Date();
+                const sixMonthsAgo = new Date();
+                sixMonthsAgo.setMonth(today.getMonth() - 6);
+                setStartDate(sixMonthsAgo.toISOString().split('T')[0]);
+                setEndDate(today.toISOString().split('T')[0]);
+                setIsCustomRange(false);
+              }}
+            >
+              <Calendar className="h-4 w-4 mr-1" />
+              6 Meses
+            </Button>
           </div>
         </CardTitle>
       </CardHeader>
@@ -106,7 +172,10 @@ export default function FinancialChart() {
             <div className="text-2xl font-bold text-green-600">
               R$ {totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             </div>
-            <div className="text-sm text-green-700">Faturamento Total</div>
+            <div className="text-sm text-green-700">
+              Receita<br />
+              <span className="text-xs">total faturado no período de {getPeriodInfo()}</span>
+            </div>
           </div>
           <div className="text-center p-4 bg-red-50 rounded-lg">
             <div className="text-2xl font-bold text-red-600">
@@ -119,7 +188,7 @@ export default function FinancialChart() {
               R$ {totalProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             </div>
             <div className={`text-sm ${totalProfit >= 0 ? 'text-blue-700' : 'text-red-700'}`}>
-              Lucro {totalProfit >= 0 ? 'Total' : '(Prejuízo)'}
+              Saldo {totalProfit >= 0 ? 'Total' : '(Negativo)'}
             </div>
           </div>
         </div>

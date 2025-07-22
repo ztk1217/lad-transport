@@ -1155,7 +1155,122 @@ export class DatabaseStorage implements IStorage {
     return expense;
   }
 
+  async getFinancialDataByDateRange(startDateStr: string, endDateStr: string): Promise<any[]> {
+    const [revenueResults, expenseResults] = await Promise.all([
+      db.execute(sql`
+        WITH monthly_data AS (
+          SELECT 
+            TO_CHAR(delivery_date, 'YYYY-MM') as month,
+            SUM(COALESCE(value::numeric, 0)) as revenue
+          FROM orders 
+          WHERE status = 'delivered' 
+            AND delivery_date >= ${startDateStr}
+            AND delivery_date <= ${endDateStr}
+          GROUP BY TO_CHAR(delivery_date, 'YYYY-MM')
+          
+          UNION ALL
+          
+          SELECT 
+            TO_CHAR(approved_at, 'YYYY-MM') as month,
+            SUM(COALESCE(total_value::numeric, 0)) as revenue
+          FROM freights 
+          WHERE status = 'approved' 
+            AND approved_at >= ${startDateStr}
+            AND approved_at <= ${endDateStr}
+          GROUP BY TO_CHAR(approved_at, 'YYYY-MM')
+        )
+        SELECT 
+          month,
+          SUM(revenue) as total_revenue
+        FROM monthly_data
+        GROUP BY month
+        ORDER BY month
+      `),
+      db.execute(sql`
+        SELECT 
+          TO_CHAR(expense_date, 'YYYY-MM') as month,
+          SUM(COALESCE(amount::numeric, 0)) as total_expenses
+        FROM expenses 
+        WHERE status = 'approved' 
+          AND expense_date >= ${startDateStr}
+          AND expense_date <= ${endDateStr}
+        GROUP BY TO_CHAR(expense_date, 'YYYY-MM')
+        ORDER BY month
+      `)
+    ]);
+
+    // Process results same as existing function
+    const revenueMap = new Map();
+    const expenseMap = new Map();
+
+    revenueResults.rows.forEach((row: any) => {
+      const month = this.formatMonthName(row.month);
+      revenueMap.set(month, parseFloat(row.total_revenue) || 0);
+    });
+
+    expenseResults.rows.forEach((row: any) => {
+      const month = this.formatMonthName(row.month);
+      expenseMap.set(month, parseFloat(row.total_expenses) || 0);
+    });
+
+    // Generate all months between start and end dates
+    const months = this.generateMonthsBetweenDates(startDateStr, endDateStr);
+    
+    return months.map(month => {
+      const revenue = revenueMap.get(month) || 0;
+      const expenses = expenseMap.get(month) || 0;
+      const profit = revenue - expenses;
+      
+      return {
+        month,
+        revenue,
+        expenses,
+        profit
+      };
+    });
+  }
+
+  private generateMonthsBetweenDates(startDateStr: string, endDateStr: string): string[] {
+    const months = [];
+    const startDate = new Date(startDateStr);
+    const endDate = new Date(endDateStr);
+    
+    const current = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+    const end = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+    
+    while (current <= end) {
+      const monthStr = current.toISOString().substring(0, 7); // YYYY-MM format
+      months.push(this.formatMonthName(monthStr));
+      current.setMonth(current.getMonth() + 1);
+    }
+    
+    return months;
+  }
+
   async getFinancialDataByMonths(months: number): Promise<any[]> {
+    // Get current date and calculate start date
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setMonth(startDate.getMonth() - months);
+    
+    // Format dates for SQL
+    const startDateStr = startDate.toISOString().split('T')[0];
+    const endDateStr = endDate.toISOString().split('T')[0];
+    
+    return this.getFinancialDataByDateRange(startDateStr, endDateStr);
+  }
+
+  private formatMonthName(monthStr: string): string {
+    const [year, month] = monthStr.split('-');
+    const date = new Date(parseInt(year), parseInt(month) - 1);
+    return date.toLocaleDateString('pt-BR', { 
+      month: 'short', 
+      year: 'numeric' 
+    });
+  }
+
+  // Keep the old implementation for backward compatibility
+  async getFinancialDataByMonthsOld(months: number): Promise<any[]> {
     // Get current date and calculate start date
     const endDate = new Date();
     const startDate = new Date();

@@ -888,10 +888,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Financial data endpoint for dashboard chart
   app.get('/api/dashboard/financial-data', isAuthenticated, async (req, res) => {
     try {
-      const { period = '6' } = req.query; // Last 6 months by default
-      const months = parseInt(period as string);
+      const { startDate, endDate, isCustomRange, period = '6' } = req.query;
       
-      const financialData = await storage.getFinancialDataByMonths(months);
+      let financialData;
+      if (startDate && endDate && isCustomRange === 'true') {
+        // Custom date range
+        financialData = await storage.getFinancialDataByDateRange(
+          startDate as string, 
+          endDate as string
+        );
+      } else {
+        // Default period in months
+        const months = parseInt(period as string);
+        financialData = await storage.getFinancialDataByMonths(months);
+      }
+      
       res.json(financialData);
     } catch (error) {
       console.error('Error fetching financial data:', error);
