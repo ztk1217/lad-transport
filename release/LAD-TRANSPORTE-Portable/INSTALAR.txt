@@ -20,8 +20,9 @@
    👉 Não precisa instalar nada adicional
 
 3. COMO EXECUTAR
-   👉 Duplo clique em: start.bat
-   👉 Aguarde o programa abrir
+   👉 OPÇÃO 1: Duplo clique em: start-simples.bat (RECOMENDADO)
+   👉 OPÇÃO 2: Duplo clique em: start.bat (avançado)
+   👉 Aguarde o programa abrir no navegador
    👉 Use normalmente como qualquer programa
 
 4. PRIMEIRO USO

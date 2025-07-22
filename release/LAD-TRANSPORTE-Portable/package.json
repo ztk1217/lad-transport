@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "LAD TRANSPORTE - Sistema de Gestão Desktop",
   "main": "main.js",
+  "type": "module",
   "author": "LAD TRANSPORTE",
   "license": "MIT"
 }
