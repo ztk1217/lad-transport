@@ -356,18 +356,31 @@ var expensesRelations = relations(expenses, ({ one }) => ({
   })
 }));
 
-// server/db.ts
-import { Pool, neonConfig } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-serverless";
-import ws from "ws";
-neonConfig.webSocketConstructor = ws;
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?"
-  );
+// server/db.ts - Desktop SQLite version
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import path from "path";
+import { fileURLToPath } from "url";
+import fs from "fs";
+import os from "os";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Create database directory in user's home folder
+const userDataPath = path.join(os.homedir(), 'LAD-TRANSPORTE');
+const dbPath = path.join(userDataPath, 'database.db');
+
+console.log('🖥️  Desktop mode: Using SQLite database at', dbPath);
+
+if (!fs.existsSync(userDataPath)) {
+  fs.mkdirSync(userDataPath, { recursive: true });
 }
-var pool = new Pool({ connectionString: process.env.DATABASE_URL });
-var db = drizzle({ client: pool, schema: schema_exports });
+
+const sqlite = new Database(dbPath);
+sqlite.pragma('journal_mode = WAL');
+sqlite.pragma('foreign_keys = ON');
+
+var db = drizzle(sqlite, { schema: schema_exports });
 
 // server/storage.ts
 import { eq, desc, like, and, count, sql, or, gte, lte, ilike } from "drizzle-orm";

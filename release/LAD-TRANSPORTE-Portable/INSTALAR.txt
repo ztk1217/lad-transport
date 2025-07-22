@@ -19,14 +19,17 @@
    👉 Exemplo: C:\LAD-TRANSPORTE\
    👉 Não precisa instalar nada adicional
 
-3. COMO EXECUTAR - PROGRAMA NATIVO
-   👉 PROGRAMA REAL: Duplo clique em: start-electron.bat
-   👉 Abre como programa Windows nativo (sem navegador)
-   👉 Interface completa em janela própria
+3. COMO EXECUTAR - ESCOLHA SUA OPÇÃO
    
-   ALTERNATIVAS:
-   👉 start-simples.bat (abre no navegador)
-   👉 start.bat (versão avançada)
+   🖥️  PROGRAMA NATIVO (RECOMENDADO):
+   👉 start-electron.bat - Janela Windows própria
+   
+   💻 SERVIDOR LOCAL:
+   👉 start-desktop.bat - SQLite local + navegador
+   
+   🌐 ALTERNATIVAS:
+   👉 start-simples.bat - Mais simples
+   👉 start.bat - Versão completa
 
 4. PRIMEIRO USO
    👉 Login: admin

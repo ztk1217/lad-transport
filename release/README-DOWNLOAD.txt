@@ -8,11 +8,11 @@
    ARQUIVOS GERADOS
 ==========================================
 
-📦 LAD-TRANSPORTE-Desktop-NATIVO-v1.0.tar.gz (28MB)
-   👉 Versão PROGRAMA NATIVO para Windows
-   👉 Abre como aplicativo real (não no navegador)
-   👉 Contém todos os arquivos necessários
-   👉 Pronta para usar em qualquer PC Windows
+📦 LAD-TRANSPORTE-Desktop-FINAL-v1.0.tar.gz (5.5MB)
+   👉 Versão PROGRAMA WINDOWS COMPLETA
+   👉 SQLite local (sem necessidade de internet)
+   👉 Múltiplas opções de execução
+   👉 Banco de dados salvo no seu PC
 
 📁 LAD-TRANSPORTE-Portable/ (pasta completa)
    👉 Versão descompactada 
@@ -24,10 +24,10 @@
 ==========================================
 
 OPÇÃO 1: PROGRAMA NATIVO (RECOMENDADO)
-1️⃣ Baixe: LAD-TRANSPORTE-Desktop-NATIVO-v1.0.tar.gz
+1️⃣ Baixe: LAD-TRANSPORTE-Desktop-FINAL-v1.0.tar.gz
 2️⃣ Extraia para: C:\LAD-TRANSPORTE\
-3️⃣ Execute: start-electron.bat
-4️⃣ Pronto! Programa Windows funcionando
+3️⃣ Execute: start-electron.bat (programa) OU start-desktop.bat (SQLite)
+4️⃣ Pronto! Sistema funcionando offline
 
 OPÇÃO 2: PASTA DIRETA
 1️⃣ Copie a pasta: LAD-TRANSPORTE-Portable
