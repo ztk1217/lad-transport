@@ -890,19 +890,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { startDate, endDate, isCustomRange, period = '6' } = req.query;
       
+      console.log('[FINANCIAL API] Request params:', { startDate, endDate, isCustomRange, period });
+      
       let financialData;
       if (startDate && endDate && isCustomRange === 'true') {
+        console.log('[FINANCIAL API] Using custom date range:', startDate, 'to', endDate);
         // Custom date range
         financialData = await storage.getFinancialDataByDateRange(
           startDate as string, 
           endDate as string
         );
       } else {
+        console.log('[FINANCIAL API] Using default period:', period, 'months');
         // Default period in months
         const months = parseInt(period as string);
         financialData = await storage.getFinancialDataByMonths(months);
       }
       
+      console.log('[FINANCIAL API] Returning data:', financialData?.length, 'items');
       res.json(financialData);
     } catch (error) {
       console.error('Error fetching financial data:', error);

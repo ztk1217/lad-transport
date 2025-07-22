@@ -23,11 +23,25 @@ export default function FinancialChart() {
   }, []);
 
   const { data: financialData, isLoading, refetch } = useQuery({
-    queryKey: ["/api/dashboard/financial-data", { startDate, endDate, isCustomRange }],
+    queryKey: ["/api/dashboard/financial-data", startDate, endDate, isCustomRange],
+    queryFn: async () => {
+      if (!startDate || !endDate) return null;
+      
+      const params = new URLSearchParams();
+      params.append('startDate', startDate);
+      params.append('endDate', endDate);
+      params.append('isCustomRange', isCustomRange.toString());
+      
+      const response = await fetch(`/api/dashboard/financial-data?${params}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch financial data');
+      }
+      return response.json();
+    },
     enabled: !!startDate && !!endDate,
     retry: false,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
+    staleTime: 0, // Always fetch fresh data
+    gcTime: 0, // Don't cache
   });
 
   // Debug logs
@@ -139,6 +153,7 @@ export default function FinancialChart() {
                 onChange={(e) => {
                   setStartDate(e.target.value);
                   setIsCustomRange(true);
+                  console.log("Start date changed to:", e.target.value);
                 }}
                 className="w-auto text-sm"
               />
@@ -152,6 +167,7 @@ export default function FinancialChart() {
                 onChange={(e) => {
                   setEndDate(e.target.value);
                   setIsCustomRange(true);
+                  console.log("End date changed to:", e.target.value);
                 }}
                 className="w-auto text-sm"
               />
