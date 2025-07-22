@@ -258,6 +258,28 @@ export class ExcelService {
           ]);
         });
         break;
+      
+      case 'expenses':
+        headers = ['ID', 'Fornecedor', 'Descrição', 'Valor', 'Categoria', 'Data da Despesa', 'Data de Pagamento', 'Status', 'Número NF', 'Observações', 'Criado em'];
+        data.forEach(item => {
+          worksheet.addRow([
+            item.id,
+            item.supplier?.name || 'N/A',
+            item.description,
+            `R$ ${item.amount}`,
+            item.category,
+            item.expenseDate ? new Date(item.expenseDate).toLocaleDateString('pt-BR') : '',
+            item.paymentDate ? new Date(item.paymentDate).toLocaleDateString('pt-BR') : '',
+            item.status === 'pending' ? 'Pendente' : 
+            item.status === 'approved' ? 'Aprovada' : 
+            item.status === 'rejected' ? 'Rejeitada' : 
+            item.status === 'paid' ? 'Pago' : 'Atrasado',
+            item.invoiceNumber || '',
+            item.notes || '',
+            new Date(item.createdAt).toLocaleDateString('pt-BR')
+          ]);
+        });
+        break;
     }
 
     // Add headers
