@@ -111,6 +111,20 @@ export class ExcelService {
           observacoes: 'Entrega urgente'
         };
         break;
+      
+      case 'expenses':
+        headers = ['fornecedor_id', 'descricao', 'valor', 'categoria', 'data_despesa', 'data_pagamento', 'numero_nf', 'observacoes'];
+        sampleData = {
+          fornecedor_id: 1,
+          descricao: 'Abastecimento caminhão',
+          valor: 500.00,
+          categoria: 'combustivel',
+          data_despesa: '2024-12-01',
+          data_pagamento: '2024-12-05',
+          numero_nf: '000123',
+          observacoes: 'Posto Shell'
+        };
+        break;
     }
 
     // Add headers
@@ -358,6 +372,18 @@ export class ExcelService {
           status: data.situacao || data.status || 'pending',
           pickupDate: data.data_coleta || data.pickupdate || data.pickup_date,
           deliveryDate: data.data_entrega || data.deliverydate || data.delivery_date,
+          notes: data.observacoes || data.notes || data.obs,
+        };
+      
+      case 'expenses':
+        return {
+          supplierId: data.fornecedor_id ? parseInt(data.fornecedor_id) : (data.supplierid ? parseInt(data.supplierid) : undefined),
+          description: data.descricao || data.description,
+          amount: data.valor ? parseFloat(data.valor) : (data.amount ? parseFloat(data.amount) : undefined),
+          category: data.categoria || data.category || 'outros',
+          expenseDate: data.data_despesa || data.expensedate || data.expense_date,
+          paymentDate: data.data_pagamento || data.paymentdate || data.payment_date,
+          invoiceNumber: data.numero_nf || data.invoicenumber || data.invoice_number,
           notes: data.observacoes || data.notes || data.obs,
         };
       
