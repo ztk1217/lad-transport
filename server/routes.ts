@@ -831,6 +831,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/expenses/:id/approve', isAuthenticated, async (req, res) => {
     try {
       const expenseId = parseInt(req.params.id);
+      const { adminPassword } = req.body;
+      
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
       const expense = await storage.approveExpense(expenseId);
       res.json(expense);
     } catch (error) {
@@ -842,11 +850,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/expenses/:id/reject', isAuthenticated, async (req, res) => {
     try {
       const expenseId = parseInt(req.params.id);
+      const { adminPassword } = req.body;
+      
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
       const expense = await storage.rejectExpense(expenseId);
       res.json(expense);
     } catch (error) {
       console.error('Error rejecting expense:', error);
       res.status(500).json({ message: 'Failed to reject expense' });
+    }
+  });
+
+  app.delete('/api/expenses/:id', isAuthenticated, async (req, res) => {
+    try {
+      const expenseId = parseInt(req.params.id);
+      const { adminPassword } = req.body;
+      
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
+      await storage.deleteExpense(expenseId);
+      res.json({ message: "Expense deleted successfully" });
+    } catch (error) {
+      console.error('Error deleting expense:', error);
+      res.status(500).json({ message: 'Failed to delete expense' });
     }
   });
 

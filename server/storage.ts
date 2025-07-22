@@ -1100,9 +1100,7 @@ export class DatabaseStorage implements IStorage {
     return expense;
   }
 
-  async deleteExpense(id: number): Promise<void> {
-    await db.delete(expenses).where(eq(expenses.id, id));
-  }
+
 
   async getExpensesByDateRange(startDate: string, endDate: string): Promise<ExpenseWithSupplier[]> {
     return await db
@@ -1171,7 +1169,7 @@ export class DatabaseStorage implements IStorage {
         WITH monthly_data AS (
           SELECT 
             TO_CHAR(delivery_date, 'YYYY-MM') as month,
-            SUM(COALESCE(total_value::numeric, 0)) as revenue
+            SUM(COALESCE(value::numeric, 0)) as revenue
           FROM orders 
           WHERE status = 'delivered' 
             AND delivery_date >= ${startDateStr}

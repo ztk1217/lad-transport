@@ -56,6 +56,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest } from "@/lib/queryClient";
 import Header from "@/components/layout/header";
+import AdminPasswordDialog from "@/components/ui/admin-password-dialog";
 import type { Supplier, Expense, ExpenseWithSupplier } from "@shared/schema";
 
 // Form schemas
@@ -109,6 +110,11 @@ export default function Expenses() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateSupplierDialog, setShowCreateSupplierDialog] = useState(false);
   const [showCreateExpenseDialog, setShowCreateExpenseDialog] = useState(false);
+  const [adminDialog, setAdminDialog] = useState<{
+    open: boolean;
+    action: 'approve' | 'reject' | 'delete' | null;
+    expenseId: number | null;
+  }>({ open: false, action: null, expenseId: null });
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedStatus, setSelectedStatus] = useState<string>("all");
   
@@ -253,42 +259,75 @@ export default function Expenses() {
   });
 
   const approveExpenseMutation = useMutation({
-    mutationFn: async (expenseId: number) => {
-      const response = await apiRequest("PATCH", `/api/expenses/${expenseId}/approve`);
+    mutationFn: async ({ expenseId, adminPassword }: { expenseId: number; adminPassword: string }) => {
+      const response = await apiRequest("PATCH", `/api/expenses/${expenseId}/approve`, { adminPassword });
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      setAdminDialog({ open: false, action: null, expenseId: null });
       toast({
         title: "Sucesso",
         description: "Despesa aprovada com sucesso!",
       });
     },
     onError: (error) => {
+      const errorMessage = error.message.includes("403") 
+        ? "Senha de administrador incorreta" 
+        : "Falha ao aprovar despesa. Tente novamente.";
       toast({
         title: "Erro",
-        description: "Falha ao aprovar despesa. Tente novamente.",
+        description: errorMessage,
         variant: "destructive",
       });
     },
   });
 
   const rejectExpenseMutation = useMutation({
-    mutationFn: async (expenseId: number) => {
-      const response = await apiRequest("PATCH", `/api/expenses/${expenseId}/reject`);
+    mutationFn: async ({ expenseId, adminPassword }: { expenseId: number; adminPassword: string }) => {
+      const response = await apiRequest("PATCH", `/api/expenses/${expenseId}/reject`, { adminPassword });
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      setAdminDialog({ open: false, action: null, expenseId: null });
       toast({
         title: "Sucesso",
         description: "Despesa rejeitada!",
       });
     },
     onError: (error) => {
+      const errorMessage = error.message.includes("403") 
+        ? "Senha de administrador incorreta" 
+        : "Falha ao rejeitar despesa. Tente novamente.";
       toast({
         title: "Erro",
-        description: "Falha ao rejeitar despesa. Tente novamente.",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteExpenseMutation = useMutation({
+    mutationFn: async ({ expenseId, adminPassword }: { expenseId: number; adminPassword: string }) => {
+      const response = await apiRequest("DELETE", `/api/expenses/${expenseId}`, { adminPassword });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      setAdminDialog({ open: false, action: null, expenseId: null });
+      toast({
+        title: "Sucesso",
+        description: "Despesa excluída com sucesso!",
+      });
+    },
+    onError: (error) => {
+      const errorMessage = error.message.includes("403") 
+        ? "Senha de administrador incorreta" 
+        : "Falha ao excluir despesa. Tente novamente.";
+      toast({
+        title: "Erro",
+        description: errorMessage,
         variant: "destructive",
       });
     },
@@ -358,6 +397,37 @@ export default function Expenses() {
     
     const IconComponent = iconMap[category as keyof typeof iconMap] || DollarSign;
     return <IconComponent className="h-4 w-4" />;
+  };
+
+  const handleAdminAction = (action: 'approve' | 'reject' | 'delete', expenseId: number) => {
+    setAdminDialog({ open: true, action, expenseId });
+  };
+
+  const handleAdminConfirm = (adminPassword: string) => {
+    if (!adminDialog.expenseId || !adminDialog.action) return;
+
+    const params = { expenseId: adminDialog.expenseId, adminPassword };
+
+    switch (adminDialog.action) {
+      case 'approve':
+        approveExpenseMutation.mutate(params);
+        break;
+      case 'reject':
+        rejectExpenseMutation.mutate(params);
+        break;
+      case 'delete':
+        deleteExpenseMutation.mutate(params);
+        break;
+    }
+  };
+
+  const getActionText = () => {
+    switch (adminDialog.action) {
+      case 'approve': return { title: "Aprovar Despesa", description: "Confirme a aprovação desta despesa." };
+      case 'reject': return { title: "Rejeitar Despesa", description: "Confirme a rejeição desta despesa." };
+      case 'delete': return { title: "Excluir Despesa", description: "Esta ação não pode ser desfeita. Confirme a exclusão desta despesa." };
+      default: return { title: "", description: "" };
+    }
   };
 
   if (!isAuthenticated && !isLoading) {
@@ -708,30 +778,42 @@ export default function Expenses() {
                       <div className="font-semibold text-lg">R$ {expense.amount}</div>
                       {getStatusBadge(expense.status)}
                     </div>
-                    {expense.status === 'pending' && (
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-green-600 border-green-600 hover:bg-green-50"
-                          onClick={() => approveExpenseMutation.mutate(expense.id)}
-                          disabled={approveExpenseMutation.isPending}
-                        >
-                          <Check className="h-4 w-4" />
-                          Aprovar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-red-600 border-red-600 hover:bg-red-50"
-                          onClick={() => rejectExpenseMutation.mutate(expense.id)}
-                          disabled={rejectExpenseMutation.isPending}
-                        >
-                          <X className="h-4 w-4" />
-                          Rejeitar
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      {expense.status === 'pending' && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-green-600 border-green-600 hover:bg-green-50"
+                            onClick={() => handleAdminAction('approve', expense.id)}
+                            disabled={approveExpenseMutation.isPending}
+                          >
+                            <Check className="h-4 w-4" />
+                            Aprovar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-red-600 border-red-600 hover:bg-red-50"
+                            onClick={() => handleAdminAction('reject', expense.id)}
+                            disabled={rejectExpenseMutation.isPending}
+                          >
+                            <X className="h-4 w-4" />
+                            Rejeitar
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-gray-600 border-gray-600 hover:bg-gray-50"
+                        onClick={() => handleAdminAction('delete', expense.id)}
+                        disabled={deleteExpenseMutation.isPending}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Excluir
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -739,6 +821,16 @@ export default function Expenses() {
           )}
         </CardContent>
       </Card>
+
+      {/* Admin Password Dialog */}
+      <AdminPasswordDialog
+        open={adminDialog.open}
+        onOpenChange={(open) => setAdminDialog(prev => ({ ...prev, open }))}
+        title={getActionText().title}
+        description={getActionText().description}
+        onConfirm={handleAdminConfirm}
+        isLoading={approveExpenseMutation.isPending || rejectExpenseMutation.isPending || deleteExpenseMutation.isPending}
+      />
     </div>
   );
 }
