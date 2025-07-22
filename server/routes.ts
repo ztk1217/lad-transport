@@ -814,7 +814,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/expenses', isAuthenticated, async (req, res) => {
     try {
-      const expense = await storage.createExpense(req.body);
+      // Clean up empty date fields
+      const expenseData = {
+        ...req.body,
+        paymentDate: req.body.paymentDate && req.body.paymentDate.trim() !== '' ? req.body.paymentDate : null,
+      };
+      
+      const expense = await storage.createExpense(expenseData);
       res.json(expense);
     } catch (error) {
       console.error('Error creating expense:', error);

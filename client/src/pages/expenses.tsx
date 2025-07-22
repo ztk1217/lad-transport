@@ -75,10 +75,10 @@ const expenseFormSchema = z.object({
   amount: z.coerce.number().min(0.01, "Valor deve ser maior que zero"),
   category: z.string().min(1, "Categoria é obrigatória"),
   expenseDate: z.string().min(1, "Data da despesa é obrigatória"),
-  paymentDate: z.string().optional(),
+  paymentDate: z.string().optional().transform(val => val === "" ? undefined : val),
   status: z.string().default("pending"),
-  invoiceNumber: z.string().optional(),
-  notes: z.string().optional(),
+  invoiceNumber: z.string().optional().transform(val => val === "" ? undefined : val),
+  notes: z.string().optional().transform(val => val === "" ? undefined : val),
 });
 
 type SupplierFormData = z.infer<typeof supplierFormSchema>;
@@ -137,7 +137,7 @@ export default function Expenses() {
       amount: 0,
       category: "",
       expenseDate: new Date().toISOString().split('T')[0],
-      paymentDate: "",
+      paymentDate: undefined,
       status: "pending",
       invoiceNumber: "",
       notes: "",
