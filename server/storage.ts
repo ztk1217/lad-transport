@@ -134,6 +134,7 @@ export interface IStorage {
   getActiveFreightPriceTable(): Promise<FreightPriceTableWithPrices | null>;
   createFreightPriceTable(table: InsertFreightPriceTable): Promise<FreightPriceTable>;
   activateFreightPriceTable(id: number): Promise<void>;
+  deleteFreightPriceTable(id: number): Promise<void>;
   importFreightPrices(tableId: number, prices: InsertFreightPrice[]): Promise<FreightPrice[]>;
 
   // Freight operations  
@@ -660,6 +661,13 @@ export class DatabaseStorage implements IStorage {
     await db.update(freightPriceTables).set({ isActive: false });
     // Then activate the selected one
     await db.update(freightPriceTables).set({ isActive: true }).where(eq(freightPriceTables.id, id));
+  }
+
+  async deleteFreightPriceTable(id: number): Promise<void> {
+    // First delete all associated prices
+    await db.delete(freightPrices).where(eq(freightPrices.tableId, id));
+    // Then delete the table itself
+    await db.delete(freightPriceTables).where(eq(freightPriceTables.id, id));
   }
 
   async importFreightPrices(tableId: number, pricesData: any[]): Promise<FreightPrice[]> {

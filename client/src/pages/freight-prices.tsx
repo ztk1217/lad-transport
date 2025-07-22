@@ -11,10 +11,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Upload, Check, FileSpreadsheet, DollarSign } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Plus, Upload, Check, FileSpreadsheet, DollarSign, Trash2, Shield } from "lucide-react";
 import { FreightPriceTable, insertFreightPriceTableSchema } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,6 +29,9 @@ export default function FreightPrices() {
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [selectedTable, setSelectedTable] = useState<FreightPriceTable | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [tableToDelete, setTableToDelete] = useState<FreightPriceTable | null>(null);
+  const [adminPassword, setAdminPassword] = useState("");
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -136,6 +140,40 @@ export default function FreightPrices() {
     },
   });
 
+  const deleteTableMutation = useMutation({
+    mutationFn: async ({ tableId, adminPassword }: { tableId: number; adminPassword: string }) => {
+      await apiRequest("DELETE", `/api/freight-price-tables/${tableId}`, { adminPassword });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/freight-price-tables"] });
+      setShowDeleteDialog(false);
+      setTableToDelete(null);
+      setAdminPassword("");
+      toast({
+        title: "Sucesso",
+        description: "Tabela de preços excluída com sucesso",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Não autorizado",
+          description: "Você foi desconectado. Fazendo login novamente...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Erro",
+        description: "Falha ao excluir tabela: " + (error as Error).message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (data: TableFormData) => {
     createTableMutation.mutate(data);
   };
@@ -152,6 +190,19 @@ export default function FreightPrices() {
   const handleFileImport = () => {
     if (!selectedTable || !importFile) return;
     importPricesMutation.mutate({ tableId: selectedTable.id, file: importFile });
+  };
+
+  const handleDeleteTable = (table: FreightPriceTable) => {
+    setTableToDelete(table);
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDeleteTable = () => {
+    if (!tableToDelete || !adminPassword) return;
+    deleteTableMutation.mutate({ 
+      tableId: tableToDelete.id, 
+      adminPassword 
+    });
   };
 
   if (!isAuthenticated && !isLoading) {
@@ -244,6 +295,15 @@ export default function FreightPrices() {
                         >
                           <Upload className="h-4 w-4 mr-1" />
                           Importar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDeleteTable(table)}
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Excluir
                         </Button>
                       </div>
                     </TableCell>
@@ -352,6 +412,57 @@ export default function FreightPrices() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-red-600" />
+              Confirmar Exclusão - Senha Necessária
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <p>
+                Você está prestes a excluir a tabela de preços:{" "}
+                <span className="font-semibold">{tableToDelete?.name}</span>
+              </p>
+              <p className="text-red-600 font-medium">
+                Esta ação não pode ser desfeita. Todos os preços desta tabela serão perdidos permanentemente.
+              </p>
+              <div className="pt-2">
+                <label className="block text-sm font-medium mb-2">
+                  Senha de Administrador:
+                </label>
+                <Input
+                  type="password"
+                  placeholder="Digite a senha de administrador"
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              onClick={() => {
+                setShowDeleteDialog(false);
+                setTableToDelete(null);
+                setAdminPassword("");
+              }}
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteTable}
+              disabled={!adminPassword || deleteTableMutation.isPending}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {deleteTableMutation.isPending ? "Excluindo..." : "Confirmar Exclusão"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
