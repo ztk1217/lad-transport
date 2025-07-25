@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Search, Truck, Calculator, MapPin, DollarSign, Trash2, CheckCircle, XCircle } from "lucide-react";
+import { Plus, Search, Truck, Calculator, MapPin, DollarSign, Trash2, CheckCircle, XCircle, Edit } from "lucide-react";
 import { 
   FreightWithRelations, 
   Driver, 
@@ -53,6 +53,7 @@ const VEHICLE_TYPES = [
 export default function Freights() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [editingFreight, setEditingFreight] = useState<FreightWithRelations | null>(null);
   const [calculatedPrice, setCalculatedPrice] = useState<{
     pricePerKm: number;
     totalValue: number;
@@ -63,6 +64,8 @@ export default function Freights() {
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
   const [freightToApprove, setFreightToApprove] = useState<number | null>(null);
   const [approvalAction, setApprovalAction] = useState<'approve' | 'reject'>('approve');
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editAdminPassword, setEditAdminPassword] = useState("");
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -290,7 +293,131 @@ export default function Freights() {
     }
     
     console.log('[FRONTEND] Enviando para mutation...');
-    createFreightMutation.mutate(data);
+    if (editingFreight) {
+      updateFreightMutation.mutate({ id: editingFreight.id, data });
+    } else {
+      createFreightMutation.mutate(data);
+    }
+  };
+
+  const updateFreightMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: FreightFormData }) => {
+      const freightData = {
+        driverId: data.driverId || null,
+        vehicleId: data.vehicleId || null,
+        vehicleType: data.vehicleType,
+        kilometers: data.kilometers,
+        pricePerKm: data.pricePerKm.toString(),
+        totalValue: data.totalValue.toString(),
+        origin: data.origin,
+        destination: data.destination,
+        freightDate: data.freightDate,
+        status: data.status || "pending",
+        notes: data.notes || null,
+      };
+      return await apiRequest("PUT", `/api/freights/${id}`, freightData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/freights"] });
+      setShowCreateDialog(false);
+      setEditingFreight(null);
+      form.reset();
+      setCalculatedPrice(null);
+      toast({
+        title: "Sucesso",
+        description: "Frete atualizado com sucesso!",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Não autorizado",
+          description: "Você foi desconectado. Fazendo login novamente...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Erro",
+        description: "Falha ao atualizar frete. Tente novamente.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleCreateNew = () => {
+    setEditingFreight(null);
+    form.reset({
+      driverId: 0,
+      vehicleId: 0,
+      vehicleType: "",
+      kilometers: 0,
+      pricePerKm: 0,
+      totalValue: 0,
+      origin: "",
+      destination: "",
+      freightDate: new Date().toISOString().split('T')[0],
+      status: "pending",
+      notes: "",
+    });
+    setCalculatedPrice(null);
+    setShowCreateDialog(true);
+  };
+
+  const handleEdit = (freight: FreightWithRelations) => {
+    // Se o frete já foi aprovado, precisa de senha de admin
+    if (freight.status === 'approved') {
+      setEditingFreight(freight);
+      setShowEditDialog(true);
+      return;
+    }
+    
+    // Se não foi aprovado, pode editar diretamente
+    setEditingFreight(freight);
+    form.reset({
+      driverId: freight.driverId,
+      vehicleId: freight.vehicleId!,
+      vehicleType: freight.vehicleType!,
+      kilometers: freight.kilometers,
+      pricePerKm: Number(freight.pricePerKm),
+      totalValue: Number(freight.totalValue),
+      origin: freight.origin!,
+      destination: freight.destination!,
+      freightDate: freight.freightDate!,
+      status: freight.status,
+      notes: freight.notes || "",
+    });
+    setShowCreateDialog(true);
+  };
+
+  const handleEditWithPassword = () => {
+    if (editingFreight && editAdminPassword === "admin123") {
+      form.reset({
+        driverId: editingFreight.driverId,
+        vehicleId: editingFreight.vehicleId!,
+        vehicleType: editingFreight.vehicleType!,
+        kilometers: editingFreight.kilometers,
+        pricePerKm: Number(editingFreight.pricePerKm),
+        totalValue: Number(editingFreight.totalValue),
+        origin: editingFreight.origin!,
+        destination: editingFreight.destination!,
+        freightDate: editingFreight.freightDate!,
+        status: editingFreight.status,
+        notes: editingFreight.notes || "",
+      });
+      setShowEditDialog(false);
+      setEditAdminPassword("");
+      setShowCreateDialog(true);
+    } else {
+      toast({
+        title: "Erro",
+        description: "Senha de administrador incorreta",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleDeleteClick = (freightId: number) => {
@@ -351,7 +478,7 @@ export default function Freights() {
         title="Gestão de Fretes"
         subtitle="Controle diário de fretes com cálculo automático de preços"
         actions={
-          <Button onClick={() => setShowCreateDialog(true)}>
+          <Button onClick={handleCreateNew}>
             <Plus className="h-4 w-4 mr-2" />
             Lançar Frete
           </Button>
@@ -459,6 +586,15 @@ export default function Freights() {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleEdit(freight)}
+                          className="text-primary hover:text-primary/80"
+                          title="Editar frete"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
                         {freight.status === 'pending' && (
                           <>
                             <Button
@@ -505,7 +641,7 @@ export default function Freights() {
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Lançar Novo Frete</DialogTitle>
+            <DialogTitle>{editingFreight ? "Editar Frete" : "Lançar Novo Frete"}</DialogTitle>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -710,9 +846,12 @@ export default function Freights() {
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={createFreightMutation.isPending}
+                  disabled={createFreightMutation.isPending || updateFreightMutation.isPending}
                 >
-                  {createFreightMutation.isPending ? "Lançando..." : "Lançar Frete"}
+                  {editingFreight 
+                    ? (updateFreightMutation.isPending ? "Atualizando..." : "Atualizar Frete")
+                    : (createFreightMutation.isPending ? "Lançando..." : "Lançar Frete")
+                  }
                 </Button>
               </div>
             </form>
@@ -800,6 +939,53 @@ export default function Freights() {
                   ? "Processando..." 
                   : approvalAction === 'approve' ? "Confirmar Aprovação" : "Confirmar Rejeição"
                 }
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Approved Freight Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar Frete Aprovado</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p>
+              Este frete já foi aprovado. Para editá-lo, é necessário fornecer a senha de administrador.
+            </p>
+            <p className="text-sm text-gray-600">
+              Frete: <strong>{editingFreight?.freightNumber}</strong> - {editingFreight?.origin} → {editingFreight?.destination}
+            </p>
+            <div>
+              <label htmlFor="editAdminPassword" className="block text-sm font-medium mb-2">
+                Senha de Administrador:
+              </label>
+              <Input
+                id="editAdminPassword"
+                type="password"
+                value={editAdminPassword}
+                onChange={(e) => setEditAdminPassword(e.target.value)}
+                placeholder="Digite a senha de administrador"
+              />
+            </div>
+            <div className="flex justify-end space-x-4">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setShowEditDialog(false);
+                  setEditingFreight(null);
+                  setEditAdminPassword("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button 
+                onClick={handleEditWithPassword}
+                disabled={!editAdminPassword}
+              >
+                Confirmar Edição
               </Button>
             </div>
           </div>

@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, UserCheck, Edit, Download } from "lucide-react";
+import { Plus, Search, UserCheck, Edit, Trash2, Download } from "lucide-react";
 import { Driver, InsertDriver, insertDriverSchema } from "@shared/schema";
 import { BRAZILIAN_STATES, LICENSE_CATEGORIES } from "@/lib/constants";
 import { useForm } from "react-hook-form";
@@ -32,6 +32,9 @@ export default function Drivers() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [driverToDelete, setDriverToDelete] = useState<Driver | null>(null);
+  const [adminPassword, setAdminPassword] = useState("");
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -153,6 +156,40 @@ export default function Drivers() {
     },
   });
 
+  const deleteDriverMutation = useMutation({
+    mutationFn: async ({ id, adminPassword }: { id: number; adminPassword: string }) => {
+      await apiRequest("DELETE", `/api/drivers/${id}`, { adminPassword });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/drivers"] });
+      setShowDeleteDialog(false);
+      setDriverToDelete(null);
+      setAdminPassword("");
+      toast({
+        title: "Sucesso",
+        description: "Motorista excluído com sucesso!",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Não autorizado",
+          description: "Você foi desconectado. Fazendo login novamente...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Erro",
+        description: error.message.includes("incorreta") ? "Senha de administrador incorreta" : "Falha ao excluir motorista. Tente novamente.",
+        variant: "destructive",
+      });
+    },
+  });
+
   if (isLoading || !isAuthenticated) {
     return null;
   }
@@ -186,6 +223,20 @@ export default function Drivers() {
     setEditingDriver(null);
     form.reset();
     setShowCreateDialog(true);
+  };
+
+  const handleDelete = (driver: Driver) => {
+    setDriverToDelete(driver);
+    setShowDeleteDialog(true);
+  };  
+
+  const confirmDelete = () => {
+    if (driverToDelete && adminPassword) {
+      deleteDriverMutation.mutate({ 
+        id: driverToDelete.id, 
+        adminPassword 
+      });
+    }
   };
 
   const handleExport = async () => {
@@ -364,6 +415,14 @@ export default function Drivers() {
                               className="text-primary hover:text-primary/80"
                             >
                               <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(driver)}
+                              className="text-red-600 hover:text-red/80"
+                            >
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
                         </TableCell>
@@ -579,6 +638,54 @@ export default function Drivers() {
               </div>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmar Exclusão</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p>
+              Tem certeza que deseja excluir o motorista <strong>{driverToDelete?.name}</strong>?
+            </p>
+            <p className="text-sm text-gray-600">
+              Esta ação não pode ser desfeita.
+            </p>
+            <div>
+              <label htmlFor="adminPassword" className="block text-sm font-medium mb-2">
+                Senha de Administrador:
+              </label>
+              <Input
+                id="adminPassword"
+                type="password"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                placeholder="Digite a senha de administrador"
+              />
+            </div>
+            <div className="flex justify-end space-x-4">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setShowDeleteDialog(false);
+                  setDriverToDelete(null);
+                  setAdminPassword("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={confirmDelete}
+                disabled={!adminPassword || deleteDriverMutation.isPending}
+              >
+                {deleteDriverMutation.isPending ? "Excluindo..." : "Excluir"}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

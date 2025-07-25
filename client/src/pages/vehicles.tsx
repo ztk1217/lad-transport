@@ -32,6 +32,9 @@ export default function Vehicles() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [vehicleToDelete, setVehicleToDelete] = useState<Vehicle | null>(null);
+  const [adminPassword, setAdminPassword] = useState("");
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -150,6 +153,40 @@ export default function Vehicles() {
     },
   });
 
+  const deleteVehicleMutation = useMutation({
+    mutationFn: async ({ id, adminPassword }: { id: number; adminPassword: string }) => {
+      await apiRequest("DELETE", `/api/vehicles/${id}`, { adminPassword });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+      setShowDeleteDialog(false);
+      setVehicleToDelete(null);
+      setAdminPassword("");
+      toast({
+        title: "Sucesso",
+        description: "Veículo excluído com sucesso!",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error as Error)) {
+        toast({
+          title: "Não autorizado",
+          description: "Você foi desconectado. Fazendo login novamente...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Erro",
+        description: error.message.includes("incorreta") ? "Senha de administrador incorreta" : "Falha ao excluir veículo. Tente novamente.",
+        variant: "destructive",
+      });
+    },
+  });
+
   if (isLoading || !isAuthenticated) {
     return null;
   }
@@ -180,6 +217,20 @@ export default function Vehicles() {
     setEditingVehicle(null);
     form.reset();
     setShowCreateDialog(true);
+  };
+
+  const handleDelete = (vehicle: Vehicle) => {
+    setVehicleToDelete(vehicle);
+    setShowDeleteDialog(true);
+  };  
+
+  const confirmDelete = () => {
+    if (vehicleToDelete && adminPassword) {
+      deleteVehicleMutation.mutate({ 
+        id: vehicleToDelete.id, 
+        adminPassword 
+      });
+    }
   };
 
   const handleExport = async () => {
@@ -343,6 +394,14 @@ export default function Vehicles() {
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(vehicle)}
+                              className="text-red-600 hover:text-red/80"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -496,6 +555,54 @@ export default function Vehicles() {
               </div>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmar Exclusão</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p>
+              Tem certeza que deseja excluir o veículo <strong>{vehicleToDelete?.licensePlate}</strong>?
+            </p>
+            <p className="text-sm text-gray-600">
+              Esta ação não pode ser desfeita.
+            </p>
+            <div>
+              <label htmlFor="adminPassword" className="block text-sm font-medium mb-2">
+                Senha de Administrador:
+              </label>
+              <Input
+                id="adminPassword"
+                type="password"
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                placeholder="Digite a senha de administrador"
+              />
+            </div>
+            <div className="flex justify-end space-x-4">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setShowDeleteDialog(false);
+                  setVehicleToDelete(null);
+                  setAdminPassword("");
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={confirmDelete}
+                disabled={!adminPassword || deleteVehicleMutation.isPending}
+              >
+                {deleteVehicleMutation.isPending ? "Excluindo..." : "Excluir"}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

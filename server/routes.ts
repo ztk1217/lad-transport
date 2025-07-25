@@ -159,6 +159,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/drivers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { adminPassword } = req.body;
+      
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
+      await storage.deleteDriver(id);
+      res.json({ message: "Motorista excluído com sucesso" });
+    } catch (error) {
+      console.error("Error deleting driver:", error);
+      res.status(500).json({ message: "Failed to delete driver" });
+    }
+  });
+
   // Vehicle routes
   app.get("/api/vehicles", isAuthenticated, async (req, res) => {
     try {
@@ -186,6 +205,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating vehicle:", error);
       res.status(400).json({ message: "Invalid vehicle data" });
+    }
+  });
+
+  app.put("/api/vehicles/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertVehicleSchema.partial().parse(req.body);
+      const vehicle = await storage.updateVehicle(id, validatedData);
+      res.json(vehicle);
+    } catch (error) {
+      console.error("Error updating vehicle:", error);
+      res.status(500).json({ message: "Failed to update vehicle" });
+    }
+  });
+
+  app.delete("/api/vehicles/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { adminPassword } = req.body;
+      
+      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      
+      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
+        return res.status(403).json({ message: "Senha de administrador incorreta" });
+      }
+      
+      await storage.deleteVehicle(id);
+      res.json({ message: "Veículo excluído com sucesso" });
+    } catch (error) {
+      console.error("Error deleting vehicle:", error);
+      res.status(500).json({ message: "Failed to delete vehicle" });
     }
   });
 
