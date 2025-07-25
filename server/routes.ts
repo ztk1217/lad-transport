@@ -445,8 +445,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...deliveredOrders.map(order => ({
           tipo: 'Pedido',
           numero: order.orderNumber,
-          origem: order.pickupAddress || 'N/A',
-          destino: order.deliveryAddress || 'N/A',
+          origem: order.originAddress || 'N/A',
+          destino: order.destinationAddress || 'N/A',
           motorista: order.driver?.name || 'N/A',
           veiculo: order.vehicle?.licensePlate || 'N/A',
           valor: order.totalAmount ? `R$ ${order.totalAmount}` : 'N/A',
@@ -698,7 +698,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error("[BACKEND] Error message:", error.message);
         console.error("[BACKEND] Error stack:", error.stack);
       }
-      res.status(500).json({ message: "Failed to create freight", error: error.message });
+      res.status(500).json({ message: "Failed to create freight", error: error instanceof Error ? error.message : "Unknown error" });
     }
   });
 
@@ -746,7 +746,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const id = parseInt(req.params.id);
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.claims?.sub;
       const freight = await storage.approveFreight(id, userId);
       res.json(freight);
     } catch (error) {
@@ -767,7 +767,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const id = parseInt(req.params.id);
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.claims?.sub;
       const freight = await storage.rejectFreight(id, userId);
       res.json(freight);
     } catch (error) {

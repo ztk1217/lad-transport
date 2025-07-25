@@ -12,11 +12,20 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  const res = await fetch(url, {
+  // Ensure absolute URL for external access
+  const fullUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
+  
+  const res = await fetch(fullUrl, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: {
+      ...(data ? { "Content-Type": "application/json" } : {}),
+      // Add cache control for external access
+      "Cache-Control": "no-cache",
+    },
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
+    // Add timeout for external requests
+    signal: AbortSignal.timeout(30000), // 30 second timeout
   });
 
   await throwIfResNotOk(res);
@@ -29,8 +38,17 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey[0] as string, {
+    // Ensure absolute URL for external access
+    const url = queryKey[0] as string;
+    const fullUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
+    
+    const res = await fetch(fullUrl, {
       credentials: "include",
+      headers: {
+        "Cache-Control": "no-cache",
+      },
+      // Add timeout for external requests
+      signal: AbortSignal.timeout(30000), // 30 second timeout
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
