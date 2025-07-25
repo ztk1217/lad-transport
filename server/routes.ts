@@ -141,9 +141,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertDriverSchema.parse(req.body);
       const driver = await storage.createDriver(validatedData);
       res.status(201).json(driver);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating driver:", error);
-      res.status(400).json({ message: "Invalid driver data" });
+      
+      // Check for duplicate document error
+      if (error.code === '23505' && error.constraint === 'drivers_document_unique') {
+        return res.status(400).json({ 
+          message: `Já existe um motorista cadastrado com o documento ${error.detail.match(/\(([^)]+)\)/)?.[1] || 'informado'}` 
+        });
+      }
+      
+      res.status(400).json({ message: "Dados do motorista inválidos" });
     }
   });
 
@@ -202,9 +210,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertVehicleSchema.parse(req.body);
       const vehicle = await storage.createVehicle(validatedData);
       res.status(201).json(vehicle);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating vehicle:", error);
-      res.status(400).json({ message: "Invalid vehicle data" });
+      
+      // Check for duplicate license plate error
+      if (error.code === '23505' && error.constraint === 'vehicles_license_plate_unique') {
+        return res.status(400).json({ 
+          message: `Já existe um veículo cadastrado com a placa ${error.detail.match(/\(([^)]+)\)/)?.[1] || 'informada'}` 
+        });
+      }
+      
+      res.status(400).json({ message: "Dados do veículo inválidos" });
     }
   });
 
