@@ -780,6 +780,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put('/api/freights/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      console.log(`[BACKEND] Updating freight ${id} with data:`, req.body);
+      const validatedData = insertFreightSchema.partial().parse(req.body);
+      const freight = await storage.updateFreight(id, validatedData);
+      console.log(`[BACKEND] Freight ${id} updated successfully:`, freight);
+      res.json(freight);
+    } catch (error) {
+      console.error("Error updating freight:", error);
+      res.status(500).json({ message: "Failed to update freight" });
+    }
+  });
+
   app.delete('/api/freights/:id', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
