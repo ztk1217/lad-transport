@@ -143,6 +143,11 @@ The system manages six core entities:
 - **Production Build System**: Complete build system configured with optimized frontend (1.1MB) and backend (112KB) for deployment
 - **VPS Deployment Guide**: Comprehensive deployment documentation created specifically for Hostinger VPS hosting with Node.js, PostgreSQL, PM2, and Nginx configuration
 - **VPS Hosting Focus**: Returning to web-based version for VPS deployment after desktop exploration
+- **Integrated Expense System**: Complete expense tracking integrated into freight creation form with dedicated fields for fuel, toll, mechanic, transportation, tire shop, car wash, and other expenses
+- **Freight Type Differentiation**: Automatic calculation for JBS freight type vs manual entry for Gado Magro freight type with conditional form fields
+- **Enhanced PDF Reports**: Completely rewritten PDF service using Puppeteer with professional formatting, real database data integration, and comprehensive financial summaries
+- **Real-time Expense Processing**: Backend processes and stores expenses during freight creation, linking them automatically to freight records
+- **Conditional UI Logic**: Smart form fields that show/hide based on freight type selection, providing appropriate input methods for each freight category
 
 ## Changelog
 - June 27, 2025. Initial setup

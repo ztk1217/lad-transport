@@ -1277,7 +1277,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { PDFService } = await import('./services/pdfService.js');
       const pdfService = new PDFService();
-      const pdfBuffer = await pdfService.generateFreightReport(reportData);
+      const pdfBuffer = await pdfService.generateDriverSettlementReport(driverId, startDate, endDate);
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename=acerto-motorista-${driver.name}.pdf`);
