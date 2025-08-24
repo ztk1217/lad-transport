@@ -27,17 +27,19 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-// Simplified schema for freight form
+// Enhanced schema for freight form
 const freightFormSchema = z.object({
   driverId: z.number().min(1, "Selecione um motorista"),
   vehicleId: z.number().min(1, "Selecione um veículo"),
   vehicleType: z.string().min(1, "Selecione o tipo do veículo"),
+  freightType: z.string().default("jbs"), // jbs or gado_magro
   kilometers: z.coerce.number().min(1, "Quilometragem deve ser maior que 0"),
   pricePerKm: z.coerce.number().min(0, "Preço por km é obrigatório"),
   totalValue: z.coerce.number().min(0, "Valor total é obrigatório"),
   origin: z.string().min(1, "Origem é obrigatória"),
   destination: z.string().min(1, "Destino é obrigatório"),
   freightDate: z.string().min(1, "Data do frete é obrigatória"),
+  hasInvoice: z.boolean().default(true),
   status: z.string().default("pending"),
   notes: z.string().optional(),
 });
@@ -77,12 +79,14 @@ export default function Freights() {
       driverId: 0,
       vehicleId: 0,
       vehicleType: "",
+      freightType: "jbs",
       kilometers: 0,
       pricePerKm: 0,
       totalValue: 0,
       origin: "",
       destination: "",
       freightDate: new Date().toISOString().split('T')[0],
+      hasInvoice: true,
       status: "pending",
       notes: "",
     },
@@ -723,6 +727,28 @@ export default function Freights() {
 
                 <FormField
                   control={form.control}
+                  name="freightType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Tipo de Frete</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o tipo" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="jbs">JBS (Planilha)</SelectItem>
+                          <SelectItem value="gado_magro">Gado Magro (Manual)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="kilometers"
                   render={({ field }) => (
                     <FormItem>
@@ -814,6 +840,31 @@ export default function Freights() {
                   </CardContent>
                 </Card>
               )}
+
+              <FormField
+                control={form.control}
+                name="hasInvoice"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                    <FormControl>
+                      <input
+                        type="checkbox"
+                        checked={field.value}
+                        onChange={(e) => field.onChange(e.target.checked)}
+                        className="mt-1"
+                      />
+                    </FormControl>
+                    <div className="space-y-1 leading-none">
+                      <FormLabel>
+                        Frete com Nota Fiscal
+                      </FormLabel>
+                      <p className="text-sm text-muted-foreground">
+                        Marque se o frete possui nota fiscal emitida
+                      </p>
+                    </div>
+                  </FormItem>
+                )}
+              />
 
               <FormField
                 control={form.control}

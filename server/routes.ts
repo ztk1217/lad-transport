@@ -1114,6 +1114,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Custom Routes CRUD
+  app.get('/api/custom-routes', isAuthenticated, async (req, res) => {
+    try {
+      const routes = await storage.getCustomRoutes();
+      res.json(routes);
+    } catch (error) {
+      console.error('Error fetching custom routes:', error);
+      res.status(500).json({ message: 'Failed to fetch custom routes' });
+    }
+  });
+
+  app.post('/api/custom-routes', isAuthenticated, async (req, res) => {
+    try {
+      const route = await storage.createCustomRoute(req.body);
+      res.status(201).json(route);
+    } catch (error) {
+      console.error('Error creating custom route:', error);
+      res.status(500).json({ message: 'Failed to create custom route' });
+    }
+  });
+
+  // Freight Expenses CRUD
+  app.get('/api/freights/:freightId/expenses', isAuthenticated, async (req, res) => {
+    try {
+      const expenses = await storage.getFreightExpenses(parseInt(req.params.freightId));
+      res.json(expenses);
+    } catch (error) {
+      console.error('Error fetching freight expenses:', error);
+      res.status(500).json({ message: 'Failed to fetch freight expenses' });
+    }
+  });
+
+  app.post('/api/freights/:freightId/expenses', isAuthenticated, async (req, res) => {
+    try {
+      const expense = await storage.createFreightExpense({
+        ...req.body,
+        freightId: parseInt(req.params.freightId)
+      });
+      res.status(201).json(expense);
+    } catch (error) {
+      console.error('Error creating freight expense:', error);
+      res.status(500).json({ message: 'Failed to create freight expense' });
+    }
+  });
+
+  // PDF Reports
+  app.get('/api/reports/driver-settlement/:driverId', isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query as { startDate: string; endDate: string };
+      const driverId = parseInt(req.params.driverId);
+      
+      const driver = await storage.getDriver(driverId);
+      if (!driver) {
+        return res.status(404).json({ message: 'Driver not found' });
+      }
+
+      const freights = await storage.getFreightsByDriver(driverId, startDate, endDate);
+      const allExpenses: any[] = [];
+      
+      for (const freight of freights) {
+        const expenses = await storage.getFreightExpenses(freight.id);
+        allExpenses.push(...expenses);
+      }
+
+      const totalCredits = freights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
+      const totalDebits = allExpenses.reduce((sum, e) => sum + parseFloat(e.amount || '0'), 0);
+
+      const reportData = {
+        driverName: driver.name,
+        period: `${startDate} até ${endDate}`,
+        freights: freights.map(f => ({
+          freightNumber: f.freightNumber,
+          date: new Date(f.freightDate).toLocaleDateString('pt-BR'),
+          route: `${f.origin} → ${f.destination}`,
+          type: f.freightType === 'jbs' ? 'JBS' : 'Gado Magro',
+          grossValue: parseFloat(f.totalValue || '0'),
+          hasInvoice: f.hasInvoice !== false
+        })),
+        expenses: allExpenses.map(e => ({
+          type: e.expenseType,
+          description: e.description || '',
+          amount: parseFloat(e.amount),
+          date: new Date(e.expenseDate).toLocaleDateString('pt-BR')
+        })),
+        summary: {
+          totalCredits,
+          totalDebits,
+          netValue: totalCredits - totalDebits
+        }
+      };
+
+      const { PDFService } = await import('./services/pdfService.js');
+      const pdfService = new PDFService();
+      const pdfBuffer = await pdfService.generateFreightReport(reportData);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename=acerto-motorista-${driver.name}.pdf`);
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error('Error generating driver settlement report:', error);
+      res.status(500).json({ message: 'Failed to generate report' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -8,6 +8,13 @@
       "when": 1753136067442,
       "tag": "0000_daily_iron_monger",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1756073529551,
+      "tag": "0001_sleepy_gargoyle",
+      "breakpoints": true
     }
   ]
 }

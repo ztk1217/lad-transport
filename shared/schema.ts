@@ -125,6 +125,21 @@ export const routes = pgTable("routes", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Custom Routes schema (for farmer/farm routes)
+export const customRoutes = pgTable("custom_routes", {
+  id: serial("id").primaryKey(),
+  farmerName: varchar("farmer_name").notNull(),
+  farmName: varchar("farm_name").notNull(),
+  origin: varchar("origin").notNull(),
+  destination: varchar("destination").notNull(),
+  kilometers: integer("kilometers").notNull(),
+  estimatedDuration: varchar("estimated_duration"), // Ex: "2h 30min"
+  notes: text("notes"),
+  active: boolean("active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Tracking events table
 export const trackingEvents = pgTable("tracking_events", {
   id: serial("id").primaryKey(),
@@ -158,10 +173,11 @@ export const freightPrices = pgTable("freight_prices", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Freight orders - separate from regular orders
+// Freight orders - enhanced with new fields
 export const freights = pgTable("freights", {
   id: serial("id").primaryKey(),
   freightNumber: varchar("freight_number").unique().notNull(),
+  freightType: varchar("freight_type").notNull().default("jbs"), // jbs, gado_magro
   driverId: integer("driver_id").references(() => drivers.id),
   vehicleId: integer("vehicle_id").references(() => vehicles.id),
   vehicleType: varchar("vehicle_type").notNull(), // truck, carreta_22, carreta_27
@@ -170,13 +186,60 @@ export const freights = pgTable("freights", {
   totalValue: decimal("total_value", { precision: 10, scale: 2 }),
   origin: varchar("origin"),
   destination: varchar("destination"),
+  routeId: integer("route_id").references(() => customRoutes.id),
   freightDate: date("freight_date"),
   status: varchar("status").default("pending"), // pending, approved, in_progress, completed, cancelled, rejected
+  hasInvoice: boolean("has_invoice").default(true), // false para fretes sem nota
   notes: text("notes"),
   approvedAt: timestamp("approved_at"),
   approvedBy: varchar("approved_by"),
   rejectedAt: timestamp("rejected_at"),
   rejectedBy: varchar("rejected_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Freight Expenses schema
+export const freightExpenses = pgTable("freight_expenses", {
+  id: serial("id").primaryKey(),
+  freightId: integer("freight_id").references(() => freights.id).notNull(),
+  expenseType: varchar("expense_type").notNull(), // combustivel, mecanico, pedagio, transportadora, borracharia, lavajato, outros
+  description: text("description"),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  receiptNumber: varchar("receipt_number"),
+  expenseDate: date("expense_date").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Suppliers table for expense management
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  document: varchar("document", { length: 20 }).unique(),
+  type: varchar("type", { length: 50 }).notNull(), // posto, oficina, pedágio, etc.
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 20 }),
+  address: varchar("address", { length: 500 }),
+  city: varchar("city", { length: 100 }),
+  state: varchar("state", { length: 2 }),
+  zipCode: varchar("zip_code", { length: 10 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Expenses table
+export const expenses = pgTable("expenses", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id),
+  description: varchar("description", { length: 500 }).notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(), // combustível, manutenção, pedágio, etc.
+  expenseDate: date("expense_date").notNull(),
+  paymentDate: date("payment_date"),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending, approved, rejected, paid, overdue
+  invoiceNumber: varchar("invoice_number", { length: 100 }),
+  notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -230,7 +293,7 @@ export const freightPricesRelations = relations(freightPrices, ({ one }) => ({
   }),
 }));
 
-export const freightsRelations = relations(freights, ({ one }) => ({
+export const freightsRelations = relations(freights, ({ one, many }) => ({
   driver: one(drivers, {
     fields: [freights.driverId],
     references: [drivers.id],
@@ -238,6 +301,33 @@ export const freightsRelations = relations(freights, ({ one }) => ({
   vehicle: one(vehicles, {
     fields: [freights.vehicleId],
     references: [vehicles.id],
+  }),
+  route: one(customRoutes, {
+    fields: [freights.routeId],
+    references: [customRoutes.id],
+  }),
+  expenses: many(freightExpenses),
+}));
+
+export const customRoutesRelations = relations(customRoutes, ({ many }) => ({
+  freights: many(freights),
+}));
+
+export const freightExpensesRelations = relations(freightExpenses, ({ one }) => ({
+  freight: one(freights, {
+    fields: [freightExpenses.freightId],
+    references: [freights.id],
+  }),
+}));
+
+export const suppliersRelations = relations(suppliers, ({ many }) => ({
+  expenses: many(expenses),
+}));
+
+export const expensesRelations = relations(expenses, ({ one }) => ({
+  supplier: one(suppliers, {
+    fields: [expenses.supplierId],
+    references: [suppliers.id],
   }),
 }));
 
@@ -276,6 +366,12 @@ export const insertRouteSchema = createInsertSchema(routes).omit({
   updatedAt: true,
 });
 
+export const insertCustomRouteSchema = createInsertSchema(customRoutes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertTrackingEventSchema = createInsertSchema(trackingEvents).omit({
   id: true,
   createdAt: true,
@@ -299,62 +395,27 @@ export const insertFreightSchema = createInsertSchema(freights).omit({
   updatedAt: true,
 });
 
-// Types
+export const insertFreightExpenseSchema = createInsertSchema(freightExpenses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSupplierSchema = createInsertSchema(suppliers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertExpenseSchema = createInsertSchema(expenses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// All types consolidated
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
-
-// Suppliers table for expense management
-export const suppliers = pgTable("suppliers", {
-  id: serial("id").primaryKey(),
-  name: varchar("name", { length: 255 }).notNull(),
-  document: varchar("document", { length: 20 }).unique(),
-  type: varchar("type", { length: 50 }).notNull(), // posto, oficina, pedágio, etc.
-  email: varchar("email", { length: 255 }),
-  phone: varchar("phone", { length: 20 }),
-  address: varchar("address", { length: 500 }),
-  city: varchar("city", { length: 100 }),
-  state: varchar("state", { length: 2 }),
-  zipCode: varchar("zip_code", { length: 10 }),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-// Expenses table
-export const expenses = pgTable("expenses", {
-  id: serial("id").primaryKey(),
-  supplierId: integer("supplier_id").references(() => suppliers.id),
-  description: varchar("description", { length: 500 }).notNull(),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  category: varchar("category", { length: 100 }).notNull(), // combustível, manutenção, pedágio, etc.
-  expenseDate: date("expense_date").notNull(),
-  paymentDate: date("payment_date"),
-  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending, approved, rejected, paid, overdue
-  invoiceNumber: varchar("invoice_number", { length: 100 }),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-// Relations
-export const suppliersRelations = relations(suppliers, ({ many }) => ({
-  expenses: many(expenses),
-}));
-
-export const expensesRelations = relations(expenses, ({ one }) => ({
-  supplier: one(suppliers, {
-    fields: [expenses.supplierId],
-    references: [suppliers.id],
-  }),
-}));
-
-export type Supplier = typeof suppliers.$inferSelect;
-export type InsertSupplier = typeof suppliers.$inferInsert;
-export type Expense = typeof expenses.$inferSelect;
-export type InsertExpense = typeof expenses.$inferInsert;
-
-export type ExpenseWithSupplier = Expense & {
-  supplier?: Supplier;
-};
 export type Customer = typeof customers.$inferSelect;
 export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
 export type Driver = typeof drivers.$inferSelect;
@@ -365,6 +426,8 @@ export type Order = typeof orders.$inferSelect;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type Route = typeof routes.$inferSelect;
 export type InsertRoute = z.infer<typeof insertRouteSchema>;
+export type CustomRoute = typeof customRoutes.$inferSelect;
+export type InsertCustomRoute = z.infer<typeof insertCustomRouteSchema>;
 export type TrackingEvent = typeof trackingEvents.$inferSelect;
 export type InsertTrackingEvent = z.infer<typeof insertTrackingEventSchema>;
 export type FreightPriceTable = typeof freightPriceTables.$inferSelect;
@@ -373,8 +436,14 @@ export type FreightPrice = typeof freightPrices.$inferSelect;
 export type InsertFreightPrice = z.infer<typeof insertFreightPriceSchema>;
 export type Freight = typeof freights.$inferSelect;
 export type InsertFreight = z.infer<typeof insertFreightSchema>;
+export type FreightExpense = typeof freightExpenses.$inferSelect;
+export type InsertFreightExpense = z.infer<typeof insertFreightExpenseSchema>;
+export type Supplier = typeof suppliers.$inferSelect;
+export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
+export type Expense = typeof expenses.$inferSelect;
+export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 
-// Order with relations type
+// Types with relations
 export type OrderWithRelations = Order & {
   customer?: Customer;
   driver?: Driver;
@@ -382,13 +451,17 @@ export type OrderWithRelations = Order & {
   trackingEvents?: TrackingEvent[];
 };
 
-// Freight with relations type
 export type FreightWithRelations = Freight & {
   driver?: Driver;
   vehicle?: Vehicle;
+  route?: CustomRoute;
+  expenses?: FreightExpense[];
 };
 
-// Freight price table with prices
 export type FreightPriceTableWithPrices = FreightPriceTable & {
   prices?: FreightPrice[];
+};
+
+export type ExpenseWithSupplier = Expense & {
+  supplier?: Supplier;
 };

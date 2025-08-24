@@ -11,6 +11,8 @@ import {
   freights,
   suppliers,
   expenses,
+  customRoutes,
+  freightExpenses,
   type User,
   type UpsertUser,
   type Customer,
@@ -39,6 +41,10 @@ import {
   type Expense,
   type InsertExpense,
   type ExpenseWithSupplier,
+  type CustomRoute,
+  type InsertCustomRoute,
+  type FreightExpense,
+  type InsertFreightExpense,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, like, and, count, sql, or, sum, gte, lte, ilike } from "drizzle-orm";
@@ -179,6 +185,29 @@ export interface IStorage {
   updateExpense(id: number, expense: Partial<InsertExpense>): Promise<Expense>;
   deleteExpense(id: number): Promise<void>;
   getExpensesByDateRange(startDate: string, endDate: string): Promise<ExpenseWithSupplier[]>;
+
+  // Custom Routes operations
+  getCustomRoutes(): Promise<CustomRoute[]>;
+  getCustomRoute(id: number): Promise<CustomRoute | undefined>;
+  createCustomRoute(route: InsertCustomRoute): Promise<CustomRoute>;
+  updateCustomRoute(id: number, route: Partial<InsertCustomRoute>): Promise<CustomRoute>;
+  deleteCustomRoute(id: number): Promise<void>;
+
+  // Freight Expenses operations
+  getFreightExpenses(freightId: number): Promise<FreightExpense[]>;
+  createFreightExpense(expense: InsertFreightExpense): Promise<FreightExpense>;
+  updateFreightExpense(id: number, expense: Partial<InsertFreightExpense>): Promise<FreightExpense>;
+  deleteFreightExpense(id: number): Promise<void>;
+
+  // Additional freight operations for reports
+  getFreightsByDriver(driverId: number, startDate?: string, endDate?: string): Promise<Freight[]>;
+
+  // Admin user operations (in-memory)
+  getAllAdminUsers(): Promise<any[]>;
+  getAdminUser(username: string): Promise<any | undefined>;
+  createAdminUser(userData: any): Promise<any>;
+  updateAdminUserStatus(id: string, isActive: string): Promise<any>;
+  deleteAdminUser(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1441,6 +1470,76 @@ export class DatabaseStorage implements IStorage {
     }
     
     adminUsers.splice(userIndex, 1);
+  }
+
+  // Custom Routes operations
+  async getCustomRoutes(): Promise<CustomRoute[]> {
+    return await db.select().from(customRoutes).where(eq(customRoutes.active, true)).orderBy(desc(customRoutes.createdAt));
+  }
+
+  async getCustomRoute(id: number): Promise<CustomRoute | undefined> {
+    const [route] = await db.select().from(customRoutes).where(eq(customRoutes.id, id));
+    return route;
+  }
+
+  async createCustomRoute(route: InsertCustomRoute): Promise<CustomRoute> {
+    const [newRoute] = await db.insert(customRoutes).values(route).returning();
+    return newRoute;
+  }
+
+  async updateCustomRoute(id: number, route: Partial<InsertCustomRoute>): Promise<CustomRoute> {
+    const [updatedRoute] = await db
+      .update(customRoutes)
+      .set({ ...route, updatedAt: new Date() })
+      .where(eq(customRoutes.id, id))
+      .returning();
+    return updatedRoute;
+  }
+
+  async deleteCustomRoute(id: number): Promise<void> {
+    await db.delete(customRoutes).where(eq(customRoutes.id, id));
+  }
+
+  // Freight Expenses operations
+  async getFreightExpenses(freightId: number): Promise<FreightExpense[]> {
+    return await db.select().from(freightExpenses).where(eq(freightExpenses.freightId, freightId)).orderBy(desc(freightExpenses.expenseDate));
+  }
+
+  async createFreightExpense(expense: InsertFreightExpense): Promise<FreightExpense> {
+    const [newExpense] = await db.insert(freightExpenses).values(expense).returning();
+    return newExpense;
+  }
+
+  async updateFreightExpense(id: number, expense: Partial<InsertFreightExpense>): Promise<FreightExpense> {
+    const [updatedExpense] = await db
+      .update(freightExpenses)
+      .set({ ...expense, updatedAt: new Date() })
+      .where(eq(freightExpenses.id, id))
+      .returning();
+    return updatedExpense;
+  }
+
+  async deleteFreightExpense(id: number): Promise<void> {
+    await db.delete(freightExpenses).where(eq(freightExpenses.id, id));
+  }
+
+  // Additional freight operations for reports  
+  async getFreightsByDriver(driverId: number, startDate?: string, endDate?: string): Promise<Freight[]> {
+    const conditions = [eq(freights.driverId, driverId)];
+    
+    if (startDate) {
+      conditions.push(gte(freights.freightDate, startDate));
+    }
+    
+    if (endDate) {
+      conditions.push(lte(freights.freightDate, endDate));
+    }
+
+    return await db
+      .select()
+      .from(freights)
+      .where(and(...conditions))
+      .orderBy(desc(freights.freightDate));
   }
 }
 
