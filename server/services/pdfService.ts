@@ -1,554 +1,362 @@
-import puppeteer from 'puppeteer';
+import PDFDocument from 'pdfkit';
 import { db } from '../db';
 
 export class PDFService {
   async generateDriverSettlementReport(driverId: number, startDate: string, endDate: string): Promise<Buffer> {
-    const browser = await puppeteer.launch({ 
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
-    });
-    const page = await browser.newPage();
-    
-    // Get driver information
-    const driver = await db.selectFrom('drivers')
-      .selectAll()
-      .where('id', '=', driverId)
-      .executeTakeFirst();
-
-    if (!driver) {
-      throw new Error('Motorista não encontrado');
-    }
-
-    // Get approved freights for the driver in the period
-    const freights = await db.selectFrom('freights')
-      .leftJoin('vehicles', 'freights.vehicleId', 'vehicles.id')
-      .selectAll()
-      .where('freights.driverId', '=', driverId)
-      .where('freights.status', '=', 'approved')
-      .where('freights.freightDate', '>=', startDate)
-      .where('freights.freightDate', '<=', endDate)
-      .orderBy('freights.freightDate', 'asc')
-      .execute();
-
-    // Get expenses for each freight
-    const freightExpenses = await Promise.all(
-      freights.map(async (freight) => {
-        const expenses = await db.selectFrom('freight_expenses')
+    return new Promise(async (resolve, reject) => {
+      try {
+        // Get driver information
+        const driver = await db.selectFrom('drivers')
           .selectAll()
-          .where('freightId', '=', freight.id)
+          .where('id', '=', driverId)
+          .executeTakeFirst();
+
+        if (!driver) {
+          throw new Error('Motorista não encontrado');
+        }
+
+        // Get approved freights for the driver in the period
+        const freights = await db.selectFrom('freights')
+          .leftJoin('vehicles', 'freights.vehicleId', 'vehicles.id')
+          .selectAll()
+          .where('freights.driverId', '=', driverId)
+          .where('freights.status', '=', 'approved')
+          .where('freights.freightDate', '>=', startDate)
+          .where('freights.freightDate', '<=', endDate)
+          .orderBy('freights.freightDate', 'asc')
           .execute();
-        
-        const totalExpenses = expenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
-        return { ...freight, expenses, totalExpenses };
-      })
-    );
 
-    // Calculate totals
-    const totalCredits = freightExpenses.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
-    const totalDebits = freightExpenses.reduce((sum, f) => sum + f.totalExpenses, 0);
-    const netAmount = totalCredits - totalDebits;
+        // Get expenses for each freight
+        const freightExpenses = await Promise.all(
+          freights.map(async (freight) => {
+            const expenses = await db.selectFrom('freight_expenses')
+              .selectAll()
+              .where('freightId', '=', freight.id)
+              .execute();
+            
+            const totalExpenses = expenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
+            return { ...freight, expenses, totalExpenses };
+          })
+        );
 
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Relatório de Acerto - Motorista</title>
-        <style>
-          body { 
-            font-family: Arial, sans-serif; 
-            margin: 0; 
-            padding: 20px;
-            font-size: 12px;
-            line-height: 1.4;
-          }
-          .header { 
-            text-align: center; 
-            margin-bottom: 30px;
-            border-bottom: 2px solid #ff6b35;
-            padding-bottom: 20px;
-          }
-          .company-name {
-            font-size: 24px;
-            font-weight: bold;
-            color: #ff6b35;
-            margin-bottom: 5px;
-          }
-          .report-title {
-            font-size: 18px;
-            margin: 10px 0;
-            color: #333;
-          }
-          .period {
-            font-size: 14px;
-            color: #666;
-          }
-          .driver-info {
-            background-color: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            margin-bottom: 20px;
-            border-left: 4px solid #ff6b35;
-          }
-          .driver-info h3 {
-            margin: 0 0 10px 0;
-            color: #333;
-          }
-          .table { 
-            width: 100%; 
-            border-collapse: collapse; 
-            margin: 20px 0;
-            font-size: 11px;
-          }
-          .table th, .table td { 
-            border: 1px solid #ddd; 
-            padding: 8px; 
-            text-align: left;
-            vertical-align: top;
-          }
-          .table th { 
-            background-color: #ff6b35; 
-            color: white;
-            font-weight: bold;
-          }
-          .table tr:nth-child(even) {
-            background-color: #f9f9f9;
-          }
-          .total-row { 
-            font-weight: bold; 
-            background-color: #e8f5e8 !important;
-            border-top: 2px solid #28a745;
-          }
-          .summary {
-            margin-top: 30px;
-            padding: 20px;
-            background-color: #f8f9fa;
-            border-radius: 5px;
-            border: 1px solid #dee2e6;
-          }
-          .summary-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 20px;
-            margin-top: 15px;
-          }
-          .summary-item {
-            text-align: center;
-            padding: 15px;
-            background-color: white;
-            border-radius: 5px;
-            border: 1px solid #ddd;
-          }
-          .summary-item h4 {
-            margin: 0 0 10px 0;
-            color: #333;
-            font-size: 14px;
-          }
-          .summary-value {
-            font-size: 18px;
-            font-weight: bold;
-          }
-          .credit { color: #28a745; }
-          .debit { color: #dc3545; }
-          .net { color: #007bff; }
-          .currency { text-align: right; }
-          .center { text-align: center; }
-          .no-data {
-            text-align: center;
-            padding: 40px;
-            color: #666;
-            font-style: italic;
-          }
-          .expense-detail {
-            font-size: 10px;
-            color: #666;
-            margin-top: 5px;
-          }
-          .invoice-status {
-            display: inline-block;
-            padding: 2px 6px;
-            border-radius: 3px;
-            font-size: 10px;
-            font-weight: bold;
-          }
-          .with-invoice {
-            background-color: #d4edda;
-            color: #155724;
-          }
-          .without-invoice {
-            background-color: #f8d7da;
-            color: #721c24;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="company-name">LAD TRANSPORTE</div>
-          <div class="report-title">RELATÓRIO DE ACERTO DE MOTORISTA</div>
-          <div class="period">Período: ${new Date(startDate).toLocaleDateString('pt-BR')} a ${new Date(endDate).toLocaleDateString('pt-BR')}</div>
-        </div>
+        // Calculate totals
+        const totalCredits = freightExpenses.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
+        const totalDebits = freightExpenses.reduce((sum, f) => sum + f.totalExpenses, 0);
+        const netAmount = totalCredits - totalDebits;
+
+        const doc = new PDFDocument({
+          size: 'A4',
+          margins: { top: 50, bottom: 50, left: 50, right: 50 }
+        });
         
-        <div class="driver-info">
-          <h3>Informações do Motorista</h3>
-          <p><strong>Nome:</strong> ${driver.name}</p>
-          <p><strong>CPF:</strong> ${driver.document}</p>
-          <p><strong>Telefone:</strong> ${driver.phone || 'Não informado'}</p>
-          <p><strong>Data de Geração:</strong> ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}</p>
-        </div>
+        const buffers: Buffer[] = [];
+        doc.on('data', buffers.push.bind(buffers));
+        doc.on('end', () => resolve(Buffer.concat(buffers)));
+
+        // Header
+        doc.fillColor('#ff6b35')
+           .fontSize(24)
+           .text('LAD TRANSPORTE', { align: 'center' });
         
-        ${freightExpenses.length > 0 ? `
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Frete</th>
-              <th>Rota</th>
-              <th>Veículo</th>
-              <th>Tipo</th>
-              <th>Km</th>
-              <th class="currency">Valor Frete</th>
-              <th class="currency">Despesas</th>
-              <th class="currency">Valor Líquido</th>
-              <th>NF</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${freightExpenses.map(freight => {
-              const freightValue = parseFloat(freight.totalValue || '0');
-              const netValue = freightValue - freight.totalExpenses;
-              
-              return `
-                <tr>
-                  <td class="center">${new Date(freight.freightDate).toLocaleDateString('pt-BR')}</td>
-                  <td>${freight.freightNumber}</td>
-                  <td>${freight.origin} → ${freight.destination}</td>
-                  <td>${freight.licensePlate || 'N/A'}</td>
-                  <td>${freight.freightType === 'jbs' ? 'JBS' : 'Gado Magro'}</td>
-                  <td class="center">${freight.kilometers || 0}</td>
-                  <td class="currency">R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                  <td class="currency">R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                  <td class="currency">R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                  <td class="center">
-                    <span class="${freight.hasInvoice ? 'with-invoice' : 'without-invoice'} invoice-status">
-                      ${freight.hasInvoice ? 'COM NF' : 'SEM NF'}
-                    </span>
-                  </td>
-                </tr>
-                ${freight.expenses.length > 0 ? `
-                <tr>
-                  <td colspan="10" class="expense-detail">
-                    <strong>Despesas:</strong> 
-                    ${freight.expenses.map(exp => `${exp.category}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`).join(' | ')}
-                  </td>
-                </tr>
-                ` : ''}
-              `;
-            }).join('')}
-            <tr class="total-row">
-              <td colspan="6"><strong>TOTAL GERAL</strong></td>
-              <td class="currency"><strong>R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></td>
-              <td class="currency"><strong>R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></td>
-              <td class="currency"><strong>R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></td>
-              <td></td>
-            </tr>
-          </tbody>
-        </table>
-        ` : `
-        <div class="no-data">
-          <p>Nenhum frete aprovado encontrado para o período selecionado.</p>
-        </div>
-        `}
+        doc.fillColor('#333333')
+           .fontSize(18)
+           .text('RELATÓRIO DE ACERTO DE MOTORISTA', { align: 'center' });
         
-        <div class="summary">
-          <h3>Resumo Financeiro</h3>
-          <div class="summary-grid">
-            <div class="summary-item">
-              <h4>Total de Créditos</h4>
-              <div class="summary-value credit">R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-              <small>${freightExpenses.length} frete(s) aprovado(s)</small>
-            </div>
-            <div class="summary-item">
-              <h4>Total de Débitos</h4>
-              <div class="summary-value debit">R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-              <small>Despesas da viagem</small>
-            </div>
-            <div class="summary-item">
-              <h4>Valor Líquido a Receber</h4>
-              <div class="summary-value net">R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-              <small>${netAmount >= 0 ? 'A receber' : 'Saldo devedor'}</small>
-            </div>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-    
-    await page.setContent(htmlContent);
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '15mm', bottom: '15mm', left: '10mm', right: '10mm' }
+        doc.fontSize(12)
+           .text(`Período: ${new Date(startDate).toLocaleDateString('pt-BR')} a ${new Date(endDate).toLocaleDateString('pt-BR')}`, { align: 'center' });
+        
+        doc.moveDown(2);
+
+        // Driver Info
+        doc.fillColor('#ff6b35')
+           .fontSize(14)
+           .text('INFORMAÇÕES DO MOTORISTA', { underline: true });
+        
+        doc.fillColor('#333333')
+           .fontSize(10)
+           .text(`Nome: ${driver.name}`)
+           .text(`CPF: ${driver.document}`)
+           .text(`Telefone: ${driver.phone || 'Não informado'}`)
+           .text(`Data de Geração: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`);
+        
+        doc.moveDown(1);
+
+        if (freightExpenses.length > 0) {
+          // Table header
+          doc.fillColor('#ff6b35')
+             .fontSize(12)
+             .text('FRETES REALIZADOS', { underline: true });
+          
+          doc.moveDown(0.5);
+
+          // Table headers
+          const startY = doc.y;
+          doc.fillColor('#333333')
+             .fontSize(8)
+             .text('Data', 50, startY)
+             .text('Frete', 90, startY)
+             .text('Rota', 160, startY)
+             .text('Tipo', 280, startY)
+             .text('Km', 320, startY)
+             .text('Valor Frete', 350, startY)
+             .text('Despesas', 420, startY)
+             .text('Líquido', 480, startY)
+             .text('NF', 530, startY);
+
+          // Line under headers
+          doc.moveTo(50, doc.y + 5)
+             .lineTo(550, doc.y + 5)
+             .stroke();
+
+          doc.moveDown(0.5);
+
+          // Table rows
+          for (const freight of freightExpenses) {
+            const freightValue = parseFloat(freight.totalValue || '0');
+            const netValue = freightValue - freight.totalExpenses;
+            const currentY = doc.y;
+
+            doc.fontSize(7)
+               .text(new Date(freight.freightDate).toLocaleDateString('pt-BR'), 50, currentY)
+               .text(freight.freightNumber, 90, currentY)
+               .text(`${freight.origin} → ${freight.destination}`, 160, currentY)
+               .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 280, currentY)
+               .text(`${freight.kilometers || 0}`, 320, currentY)
+               .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 350, currentY)
+               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, currentY)
+               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 480, currentY)
+               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 530, currentY);
+
+            doc.moveDown(0.3);
+
+            // Show expenses if any
+            if (freight.expenses.length > 0) {
+              doc.fontSize(6)
+                 .fillColor('#666666')
+                 .text(`Despesas: ${freight.expenses.map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`).join(' | ')}`, 50, doc.y);
+              doc.moveDown(0.2);
+            }
+
+            doc.fillColor('#333333');
+          }
+
+          // Total line
+          doc.moveTo(50, doc.y + 5)
+             .lineTo(550, doc.y + 5)
+             .stroke();
+
+          doc.moveDown(0.5);
+
+          doc.fillColor('#ff6b35')
+             .fontSize(9)
+             .text('TOTAL GERAL', 280, doc.y)
+             .text(`R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 350, doc.y)
+             .text(`R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, doc.y)
+             .text(`R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 480, doc.y);
+
+        } else {
+          doc.fillColor('#666666')
+             .fontSize(12)
+             .text('Nenhum frete aprovado encontrado para o período selecionado.', { align: 'center' });
+        }
+
+        doc.moveDown(2);
+
+        // Summary
+        doc.fillColor('#ff6b35')
+           .fontSize(14)
+           .text('RESUMO FINANCEIRO', { underline: true });
+
+        doc.moveDown(0.5);
+
+        doc.fillColor('#333333')
+           .fontSize(10)
+           .text(`Total de Créditos: R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${freightExpenses.length} frete(s) aprovado(s))`)
+           .text(`Total de Débitos: R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (Despesas da viagem)`)
+           .text(`Valor Líquido a Receber: R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${netAmount >= 0 ? 'A receber' : 'Saldo devedor'})`);
+
+        doc.end();
+      } catch (error) {
+        reject(error);
+      }
     });
-    
-    await browser.close();
-    return pdf;
   }
 
   async generateCompanyFinancialReport(startDate: string, endDate: string): Promise<Buffer> {
-    const browser = await puppeteer.launch({ 
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
-    });
-    const page = await browser.newPage();
-    
-    // Get approved freights in the period
-    const freights = await db.selectFrom('freights')
-      .leftJoin('drivers', 'freights.driverId', 'drivers.id')
-      .selectAll()
-      .where('freights.status', '=', 'approved')
-      .where('freights.freightDate', '>=', startDate)
-      .where('freights.freightDate', '<=', endDate)
-      .orderBy('freights.freightDate', 'asc')
-      .execute();
+    return new Promise(async (resolve, reject) => {
+      try {
+        // Get approved freights in the period
+        const freights = await db.selectFrom('freights')
+          .leftJoin('drivers', 'freights.driverId', 'drivers.id')
+          .selectAll()
+          .where('freights.status', '=', 'approved')
+          .where('freights.freightDate', '>=', startDate)
+          .where('freights.freightDate', '<=', endDate)
+          .orderBy('freights.freightDate', 'asc')
+          .execute();
 
-    // Get all expenses for the freights
-    const allExpenses = await db.selectFrom('freight_expenses')
-      .selectAll()
-      .where('freightId', 'in', freights.map(f => f.id))
-      .execute();
+        // Get all expenses for the freights
+        const allExpenses = await db.selectFrom('freight_expenses')
+          .selectAll()
+          .where('freightId', 'in', freights.map(f => f.id))
+          .execute();
 
-    // Calculate totals by freight type
-    const jbsFreights = freights.filter(f => f.freightType === 'jbs');
-    const gadoMagroFreights = freights.filter(f => f.freightType === 'gado_magro');
+        // Calculate totals by freight type
+        const jbsFreights = freights.filter(f => f.freightType === 'jbs');
+        const gadoMagroFreights = freights.filter(f => f.freightType === 'gado_magro');
 
-    const jbsRevenue = jbsFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
-    const gadoMagroRevenue = gadoMagroFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
-    const totalRevenue = jbsRevenue + gadoMagroRevenue;
+        const jbsRevenue = jbsFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
+        const gadoMagroRevenue = gadoMagroFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
+        const totalRevenue = jbsRevenue + gadoMagroRevenue;
 
-    const totalExpenses = allExpenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
-    const netProfit = totalRevenue - totalExpenses;
+        const totalExpenses = allExpenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
+        const netProfit = totalRevenue - totalExpenses;
 
-    // Group expenses by category
-    const expensesByCategory = allExpenses.reduce((acc, exp) => {
-      acc[exp.category] = (acc[exp.category] || 0) + parseFloat(exp.amount);
-      return acc;
-    }, {} as Record<string, number>);
+        // Group expenses by category
+        const expensesByCategory = allExpenses.reduce((acc, exp) => {
+          acc[exp.expenseType] = (acc[exp.expenseType] || 0) + parseFloat(exp.amount);
+          return acc;
+        }, {} as Record<string, number>);
 
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Relatório Financeiro Gerencial</title>
-        <style>
-          body { 
-            font-family: Arial, sans-serif; 
-            margin: 0; 
-            padding: 20px;
-            font-size: 12px;
-            line-height: 1.4;
-          }
-          .header { 
-            text-align: center; 
-            margin-bottom: 30px;
-            border-bottom: 2px solid #ff6b35;
-            padding-bottom: 20px;
-          }
-          .company-name {
-            font-size: 24px;
-            font-weight: bold;
-            color: #ff6b35;
-            margin-bottom: 5px;
-          }
-          .report-title {
-            font-size: 18px;
-            margin: 10px 0;
-            color: #333;
-          }
-          .period {
-            font-size: 14px;
-            color: #666;
-          }
-          .summary-cards { 
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 20px;
-            margin: 30px 0;
-          }
-          .card { 
-            border: 1px solid #ddd; 
-            padding: 20px; 
-            text-align: center;
-            border-radius: 8px;
-            background-color: #f8f9fa;
-          }
-          .card h3 {
-            margin: 0 0 15px 0;
-            font-size: 16px;
-            color: #333;
-          }
-          .card-value {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 5px;
-          }
-          .revenue { color: #28a745; }
-          .expense { color: #dc3545; }
-          .profit { color: #007bff; }
-          .table { 
-            width: 100%; 
-            border-collapse: collapse; 
-            margin: 20px 0;
-            font-size: 11px;
-          }
-          .table th, .table td { 
-            border: 1px solid #ddd; 
-            padding: 8px; 
-            text-align: left;
-          }
-          .table th { 
-            background-color: #ff6b35; 
-            color: white;
-            font-weight: bold;
-          }
-          .table tr:nth-child(even) {
-            background-color: #f9f9f9;
-          }
-          .currency { text-align: right; }
-          .center { text-align: center; }
-          .section-title {
-            font-size: 16px;
-            font-weight: bold;
-            margin: 30px 0 15px 0;
-            color: #333;
-            border-bottom: 1px solid #ddd;
-            padding-bottom: 5px;
-          }
-          .expense-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin: 20px 0;
-          }
-          .expense-category {
-            background-color: #f8f9fa;
-            padding: 15px;
-            border-radius: 5px;
-            border-left: 4px solid #ff6b35;
-          }
-          .expense-category h4 {
-            margin: 0 0 10px 0;
-            color: #333;
-          }
-          .freight-type-summary {
-            background-color: #e8f5e8;
-            padding: 15px;
-            border-radius: 5px;
-            margin: 10px 0;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="company-name">LAD TRANSPORTE</div>
-          <div class="report-title">RELATÓRIO FINANCEIRO GERENCIAL</div>
-          <div class="period">Período: ${new Date(startDate).toLocaleDateString('pt-BR')} a ${new Date(endDate).toLocaleDateString('pt-BR')}</div>
-          <div style="margin-top: 10px; font-size: 12px; color: #666;">
-            Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}
-          </div>
-        </div>
+        const doc = new PDFDocument({
+          size: 'A4',
+          margins: { top: 50, bottom: 50, left: 50, right: 50 }
+        });
         
-        <div class="summary-cards">
-          <div class="card">
-            <h3>Receitas Totais</h3>
-            <div class="card-value revenue">R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-            <small>${freights.length} frete(s) aprovado(s)</small>
-          </div>
-          <div class="card">
-            <h3>Despesas Totais</h3>
-            <div class="card-value expense">R$ ${totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-            <small>Despesas operacionais</small>
-          </div>
-          <div class="card">
-            <h3>Lucro Líquido</h3>
-            <div class="card-value profit">R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
-            <small>${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0'}% margem</small>
-          </div>
-        </div>
+        const buffers: Buffer[] = [];
+        doc.on('data', buffers.push.bind(buffers));
+        doc.on('end', () => resolve(Buffer.concat(buffers)));
+
+        // Header
+        doc.fillColor('#ff6b35')
+           .fontSize(24)
+           .text('LAD TRANSPORTE', { align: 'center' });
         
-        <div class="section-title">Análise por Tipo de Frete</div>
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Tipo de Frete</th>
-              <th class="center">Quantidade</th>
-              <th class="currency">Receita Total</th>
-              <th class="currency">Receita Média</th>
-              <th>Participação</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>JBS (Planilha)</strong></td>
-              <td class="center">${jbsFreights.length}</td>
-              <td class="currency">R$ ${jbsRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-              <td class="currency">R$ ${jbsFreights.length > 0 ? (jbsRevenue / jbsFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}</td>
-              <td>${totalRevenue > 0 ? ((jbsRevenue / totalRevenue) * 100).toFixed(1) : '0'}%</td>
-            </tr>
-            <tr>
-              <td><strong>Gado Magro (Manual)</strong></td>
-              <td class="center">${gadoMagroFreights.length}</td>
-              <td class="currency">R$ ${gadoMagroRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-              <td class="currency">R$ ${gadoMagroFreights.length > 0 ? (gadoMagroRevenue / gadoMagroFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}</td>
-              <td>${totalRevenue > 0 ? ((gadoMagroRevenue / totalRevenue) * 100).toFixed(1) : '0'}%</td>
-            </tr>
-          </tbody>
-        </table>
+        doc.fillColor('#333333')
+           .fontSize(18)
+           .text('RELATÓRIO FINANCEIRO GERENCIAL', { align: 'center' });
+        
+        doc.fontSize(12)
+           .text(`Período: ${new Date(startDate).toLocaleDateString('pt-BR')} a ${new Date(endDate).toLocaleDateString('pt-BR')}`, { align: 'center' });
+        
+        doc.fontSize(10)
+           .text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, { align: 'center' });
+        
+        doc.moveDown(2);
 
-        ${Object.keys(expensesByCategory).length > 0 ? `
-        <div class="section-title">Despesas por Categoria</div>
-        <div class="expense-grid">
-          ${Object.entries(expensesByCategory).map(([category, amount]) => `
-            <div class="expense-category">
-              <h4>${category}</h4>
-              <div style="font-size: 18px; font-weight: bold; color: #dc3545;">
-                R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-              </div>
-              <small>${totalExpenses > 0 ? ((amount / totalExpenses) * 100).toFixed(1) : '0'}% do total</small>
-            </div>
-          `).join('')}
-        </div>
-        ` : ''}
+        // Summary Cards
+        doc.fillColor('#ff6b35')
+           .fontSize(14)
+           .text('RESUMO EXECUTIVO', { underline: true });
 
-        <div class="section-title">Resumo Operacional</div>
-        <div style="background-color: #f8f9fa; padding: 20px; border-radius: 5px;">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-            <div>
-              <h4>Indicadores de Performance</h4>
-              <p><strong>Total de Fretes:</strong> ${freights.length}</p>
-              <p><strong>Receita Média por Frete:</strong> R$ ${freights.length > 0 ? (totalRevenue / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}</p>
-              <p><strong>Despesa Média por Frete:</strong> R$ ${freights.length > 0 ? (totalExpenses / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}</p>
-            </div>
-            <div>
-              <h4>Análise Financeira</h4>
-              <p><strong>Margem de Lucro:</strong> ${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(2) : '0'}%</p>
-              <p><strong>Índice de Despesas:</strong> ${totalRevenue > 0 ? ((totalExpenses / totalRevenue) * 100).toFixed(2) : '0'}%</p>
-              <p><strong>ROI Operacional:</strong> ${totalExpenses > 0 ? ((netProfit / totalExpenses) * 100).toFixed(2) : '0'}%</p>
-            </div>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-    
-    await page.setContent(htmlContent);
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '15mm', bottom: '15mm', left: '10mm', right: '10mm' }
+        doc.moveDown(0.5);
+
+        doc.fillColor('#28a745')
+           .fontSize(12)
+           .text(`Receitas Totais: R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
+           .text(`${freights.length} frete(s) aprovado(s)`);
+
+        doc.moveDown(0.5);
+
+        doc.fillColor('#dc3545')
+           .fontSize(12)
+           .text(`Despesas Totais: R$ ${totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
+           .text('Despesas operacionais');
+
+        doc.moveDown(0.5);
+
+        doc.fillColor('#007bff')
+           .fontSize(12)
+           .text(`Lucro Líquido: R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
+           .text(`${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0'}% margem`);
+
+        doc.moveDown(2);
+
+        // Analysis by freight type
+        doc.fillColor('#ff6b35')
+           .fontSize(14)
+           .text('ANÁLISE POR TIPO DE FRETE', { underline: true });
+
+        doc.moveDown(0.5);
+
+        // Table headers
+        const startY = doc.y;
+        doc.fillColor('#333333')
+           .fontSize(10)
+           .text('Tipo de Frete', 50, startY)
+           .text('Quantidade', 150, startY)
+           .text('Receita Total', 220, startY)
+           .text('Receita Média', 320, startY)
+           .text('Participação', 420, startY);
+
+        doc.moveTo(50, doc.y + 5)
+           .lineTo(500, doc.y + 5)
+           .stroke();
+
+        doc.moveDown(0.5);
+
+        // JBS row
+        doc.fontSize(9)
+           .text('JBS (Planilha)', 50, doc.y)
+           .text(`${jbsFreights.length}`, 150, doc.y)
+           .text(`R$ ${jbsRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, doc.y)
+           .text(`R$ ${jbsFreights.length > 0 ? (jbsRevenue / jbsFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, doc.y)
+           .text(`${totalRevenue > 0 ? ((jbsRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 420, doc.y);
+
+        doc.moveDown(0.3);
+
+        // Gado Magro row
+        doc.text('Gado Magro (Manual)', 50, doc.y)
+           .text(`${gadoMagroFreights.length}`, 150, doc.y)
+           .text(`R$ ${gadoMagroRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, doc.y)
+           .text(`R$ ${gadoMagroFreights.length > 0 ? (gadoMagroRevenue / gadoMagroFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, doc.y)
+           .text(`${totalRevenue > 0 ? ((gadoMagroRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 420, doc.y);
+
+        doc.moveDown(2);
+
+        // Expenses by category
+        if (Object.keys(expensesByCategory).length > 0) {
+          doc.fillColor('#ff6b35')
+             .fontSize(14)
+             .text('DESPESAS POR CATEGORIA', { underline: true });
+
+          doc.moveDown(0.5);
+
+          Object.entries(expensesByCategory).forEach(([category, amount]) => {
+            doc.fillColor('#333333')
+               .fontSize(10)
+               .text(`${category}: R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${totalExpenses > 0 ? ((amount / totalExpenses) * 100).toFixed(1) : '0'}% do total)`);
+            doc.moveDown(0.2);
+          });
+
+          doc.moveDown(1);
+        }
+
+        // Operational summary
+        doc.fillColor('#ff6b35')
+           .fontSize(14)
+           .text('RESUMO OPERACIONAL', { underline: true });
+
+        doc.moveDown(0.5);
+
+        doc.fillColor('#333333')
+           .fontSize(10)
+           .text('Indicadores de Performance:')
+           .text(`• Total de Fretes: ${freights.length}`)
+           .text(`• Receita Média por Frete: R$ ${freights.length > 0 ? (totalRevenue / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`)
+           .text(`• Despesa Média por Frete: R$ ${freights.length > 0 ? (totalExpenses / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`);
+
+        doc.moveDown(0.5);
+
+        doc.text('Análise Financeira:')
+           .text(`• Margem de Lucro: ${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(2) : '0'}%`)
+           .text(`• Índice de Despesas: ${totalRevenue > 0 ? ((totalExpenses / totalRevenue) * 100).toFixed(2) : '0'}%`)
+           .text(`• ROI Operacional: ${totalExpenses > 0 ? ((netProfit / totalExpenses) * 100).toFixed(2) : '0'}%`);
+
+        doc.end();
+      } catch (error) {
+        reject(error);
+      }
     });
-    
-    await browser.close();
-    return pdf;
   }
 }
