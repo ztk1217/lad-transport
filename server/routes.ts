@@ -769,13 +769,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Create expense entries for each non-zero expense
         const expenseEntries = [];
-        if (expenses.fuel > 0) expenseEntries.push({ freightId: freight.id, category: 'Combustível', amount: expenses.fuel.toString() });
-        if (expenses.toll > 0) expenseEntries.push({ freightId: freight.id, category: 'Pedágio', amount: expenses.toll.toString() });
-        if (expenses.mechanic > 0) expenseEntries.push({ freightId: freight.id, category: 'Mecânico', amount: expenses.mechanic.toString() });
-        if (expenses.transportation > 0) expenseEntries.push({ freightId: freight.id, category: 'Transporte', amount: expenses.transportation.toString() });
-        if (expenses.tire_shop > 0) expenseEntries.push({ freightId: freight.id, category: 'Borracharia', amount: expenses.tire_shop.toString() });
-        if (expenses.car_wash > 0) expenseEntries.push({ freightId: freight.id, category: 'Lava Jato', amount: expenses.car_wash.toString() });
-        if (expenses.others > 0) expenseEntries.push({ freightId: freight.id, category: 'Outras Despesas', amount: expenses.others.toString() });
+        if (expenses.fuel > 0) expenseEntries.push({ 
+          freightId: freight.id, 
+          expenseType: 'combustivel', 
+          description: 'Combustível', 
+          amount: expenses.fuel.toString(),
+          expenseDate: freight.freightDate || new Date().toISOString().split('T')[0]
+        });
+        if (expenses.toll > 0) expenseEntries.push({ 
+          freightId: freight.id, 
+          expenseType: 'pedagio', 
+          description: 'Pedágio', 
+          amount: expenses.toll.toString(),
+          expenseDate: freight.freightDate || new Date().toISOString().split('T')[0]
+        });
+        if (expenses.mechanic > 0) expenseEntries.push({ 
+          freightId: freight.id, 
+          expenseType: 'mecanico', 
+          description: 'Mecânico', 
+          amount: expenses.mechanic.toString(),
+          expenseDate: freight.freightDate || new Date().toISOString().split('T')[0]
+        });
+        if (expenses.transportation > 0) expenseEntries.push({ 
+          freightId: freight.id, 
+          expenseType: 'transportadora', 
+          description: 'Transporte', 
+          amount: expenses.transportation.toString(),
+          expenseDate: freight.freightDate || new Date().toISOString().split('T')[0]
+        });
+        if (expenses.tire_shop > 0) expenseEntries.push({ 
+          freightId: freight.id, 
+          expenseType: 'borracharia', 
+          description: 'Borracharia', 
+          amount: expenses.tire_shop.toString(),
+          expenseDate: freight.freightDate || new Date().toISOString().split('T')[0]
+        });
+        if (expenses.car_wash > 0) expenseEntries.push({ 
+          freightId: freight.id, 
+          expenseType: 'lavajato', 
+          description: 'Lava Jato', 
+          amount: expenses.car_wash.toString(),
+          expenseDate: freight.freightDate || new Date().toISOString().split('T')[0]
+        });
+        if (expenses.others > 0) expenseEntries.push({ 
+          freightId: freight.id, 
+          expenseType: 'outros', 
+          description: 'Outras Despesas', 
+          amount: expenses.others.toString(),
+          expenseDate: freight.freightDate || new Date().toISOString().split('T')[0]
+        });
         
         // Save expenses to database
         for (const expense of expenseEntries) {
