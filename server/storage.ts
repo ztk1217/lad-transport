@@ -807,6 +807,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteFreight(id: number): Promise<void> {
+    // First delete related expenses
+    await db.delete(freightExpenses).where(eq(freightExpenses.freightId, id));
+    // Then delete the freight
     await db.delete(freights).where(eq(freights.id, id));
   }
 
