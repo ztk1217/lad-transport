@@ -1288,6 +1288,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Company Financial Report
+  app.get('/api/reports/company-financial', isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query as { startDate: string; endDate: string };
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: 'Start date and end date are required' });
+      }
+
+      const { PDFService } = await import('./services/pdfService.js');
+      const pdfService = new PDFService();
+      const pdfBuffer = await pdfService.generateCompanyFinancialReport(startDate, endDate);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename=relatorio-gerencial-${startDate}-${endDate}.pdf`);
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error('Error generating company financial report:', error);
+      res.status(500).json({ message: 'Failed to generate company report' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
