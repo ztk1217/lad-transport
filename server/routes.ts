@@ -753,10 +753,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/freights', isAuthenticated, async (req, res) => {
     try {
       console.log('[BACKEND] Recebendo dados para criar frete:', req.body);
-      const validatedData = insertFreightSchema.parse(req.body);
+      
+      // Extract expenses from request body
+      const { expenses, ...freightData } = req.body;
+      
+      const validatedData = insertFreightSchema.parse(freightData);
       console.log('[BACKEND] Dados validados:', validatedData);
+      
       const freight = await storage.createFreight(validatedData);
       console.log('[BACKEND] Frete criado:', freight);
+      
+      // Process expenses if provided
+      if (expenses && typeof expenses === 'object') {
+        console.log('[BACKEND] Processando despesas:', expenses);
+        
+        // Create expense entries for each non-zero expense
+        const expenseEntries = [];
+        if (expenses.fuel > 0) expenseEntries.push({ freightId: freight.id, category: 'Combustível', amount: expenses.fuel.toString() });
+        if (expenses.toll > 0) expenseEntries.push({ freightId: freight.id, category: 'Pedágio', amount: expenses.toll.toString() });
+        if (expenses.mechanic > 0) expenseEntries.push({ freightId: freight.id, category: 'Mecânico', amount: expenses.mechanic.toString() });
+        if (expenses.transportation > 0) expenseEntries.push({ freightId: freight.id, category: 'Transporte', amount: expenses.transportation.toString() });
+        if (expenses.tire_shop > 0) expenseEntries.push({ freightId: freight.id, category: 'Borracharia', amount: expenses.tire_shop.toString() });
+        if (expenses.car_wash > 0) expenseEntries.push({ freightId: freight.id, category: 'Lava Jato', amount: expenses.car_wash.toString() });
+        if (expenses.others > 0) expenseEntries.push({ freightId: freight.id, category: 'Outras Despesas', amount: expenses.others.toString() });
+        
+        // Save expenses to database
+        for (const expense of expenseEntries) {
+          await storage.createFreightExpense(expense);
+        }
+        
+        console.log('[BACKEND] Despesas salvas:', expenseEntries.length);
+      }
+      
       res.status(201).json(freight);
     } catch (error) {
       console.error("[BACKEND] Error creating freight:", error);

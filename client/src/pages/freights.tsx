@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Search, Truck, Calculator, MapPin, DollarSign, Trash2, CheckCircle, XCircle, Edit } from "lucide-react";
+import { Plus, Search, Truck, Calculator, MapPin, DollarSign, Trash2, CheckCircle, XCircle, Edit, Receipt } from "lucide-react";
 import { 
   FreightWithRelations, 
   Driver, 
@@ -27,7 +27,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-// Enhanced schema for freight form
+// Enhanced schema for freight form with expenses
 const freightFormSchema = z.object({
   driverId: z.number().min(1, "Selecione um motorista"),
   vehicleId: z.number().min(1, "Selecione um veículo"),
@@ -42,6 +42,14 @@ const freightFormSchema = z.object({
   hasInvoice: z.boolean().default(true),
   status: z.string().default("pending"),
   notes: z.string().optional(),
+  // Expenses fields
+  fuelExpense: z.coerce.number().min(0).optional(),
+  tollExpense: z.coerce.number().min(0).optional(),
+  mechanicExpense: z.coerce.number().min(0).optional(),
+  transportationExpense: z.coerce.number().min(0).optional(),
+  tireShopExpense: z.coerce.number().min(0).optional(),
+  carWashExpense: z.coerce.number().min(0).optional(),
+  otherExpenses: z.coerce.number().min(0).optional(),
 });
 
 type FreightFormData = z.infer<typeof freightFormSchema>;
@@ -89,11 +97,19 @@ export default function Freights() {
       hasInvoice: true,
       status: "pending",
       notes: "",
+      fuelExpense: 0,
+      tollExpense: 0,
+      mechanicExpense: 0,
+      transportationExpense: 0,
+      tireShopExpense: 0,
+      carWashExpense: 0,
+      otherExpenses: 0,
     },
   });
 
   const watchedKilometers = form.watch("kilometers");
   const watchedVehicleType = form.watch("vehicleType");
+  const watchedFreightType = form.watch("freightType");
 
   // Redirect to home if not authenticated
   useEffect(() => {
@@ -146,15 +162,22 @@ export default function Freights() {
     },
   });
 
-  // Auto-calculate when kilometers or vehicle type changes
+  // Auto-calculate only for JBS freights, manual calculation for Gado Magro
   useEffect(() => {
-    if (watchedKilometers > 0 && watchedVehicleType) {
+    if (watchedFreightType === "jbs" && watchedKilometers > 0 && watchedVehicleType) {
       calculatePriceMutation.mutate({
         kilometers: watchedKilometers,
         vehicleType: watchedVehicleType,
       });
+    } else {
+      setCalculatedPrice(null);
+      // For Gado Magro, don't auto-calculate - user must enter manually
+      if (watchedFreightType === "gado_magro") {
+        form.setValue("pricePerKm", 0);
+        form.setValue("totalValue", 0);
+      }
     }
-  }, [watchedKilometers, watchedVehicleType]);
+  }, [watchedKilometers, watchedVehicleType, watchedFreightType]);
 
   const createFreightMutation = useMutation({
     mutationFn: async (data: FreightFormData) => {
@@ -165,14 +188,26 @@ export default function Freights() {
         driverId: data.driverId || null,
         vehicleId: data.vehicleId || null,
         vehicleType: data.vehicleType,
+        freightType: data.freightType || "jbs",
         kilometers: data.kilometers,
         pricePerKm: data.pricePerKm.toString(),
         totalValue: data.totalValue.toString(),
         origin: data.origin,
         destination: data.destination,
         freightDate: data.freightDate,
+        hasInvoice: data.hasInvoice || true,
         status: data.status || "pending",
         notes: data.notes || null,
+        // Include expenses
+        expenses: {
+          fuel: data.fuelExpense || 0,
+          toll: data.tollExpense || 0,
+          mechanic: data.mechanicExpense || 0,
+          transportation: data.transportationExpense || 0,
+          tire_shop: data.tireShopExpense || 0,
+          car_wash: data.carWashExpense || 0,
+          others: data.otherExpenses || 0,
+        }
       };
       
       console.log('[FRONTEND] Dados transformados:', freightData);
@@ -772,6 +807,69 @@ export default function Freights() {
                   )}
                 />
 
+                {/* Manual price fields for Gado Magro */}
+                {watchedFreightType === "gado_magro" && (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="pricePerKm"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Preço por Km (Manual)</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="Ex: 15.50"
+                              {...field}
+                              value={field.value || ""}
+                              onChange={(e) => {
+                                const pricePerKm = parseFloat(e.target.value) || 0;
+                                field.onChange(pricePerKm);
+                                // Auto-calculate total when price per km changes
+                                const km = form.getValues("kilometers");
+                                if (km > 0) {
+                                  form.setValue("totalValue", pricePerKm * km);
+                                }
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="totalValue"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Valor Total (Manual)</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="Ex: 2325.00"
+                              {...field}
+                              value={field.value || ""}
+                              onChange={(e) => {
+                                const totalValue = parseFloat(e.target.value) || 0;
+                                field.onChange(totalValue);
+                                // Auto-calculate price per km when total changes
+                                const km = form.getValues("kilometers");
+                                if (km > 0) {
+                                  form.setValue("pricePerKm", totalValue / km);
+                                }
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
+                )}
+
                 <FormField
                   control={form.control}
                   name="origin"
@@ -866,11 +964,167 @@ export default function Freights() {
                 )}
               />
 
+              {/* Expense Fields */}
+              <div className="col-span-1 md:col-span-2">
+                <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
+                  <Receipt className="h-5 w-5" />
+                  Despesas da Viagem
+                </h3>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                  <FormField
+                    control={form.control}
+                    name="fuelExpense"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Combustível</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0,00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={form.control}
+                    name="tollExpense"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Pedágio</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0,00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="mechanicExpense"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Mecânico</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0,00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="transportationExpense"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Transporte</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0,00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="tireShopExpense"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Borracharia</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0,00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="carWashExpense"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lava Jato</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0,00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="otherExpenses"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Outras Despesas</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            placeholder="0,00"
+                            {...field}
+                            value={field.value || ""}
+                            onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
               <FormField
                 control={form.control}
                 name="notes"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="col-span-1 md:col-span-2">
                     <FormLabel>Observações</FormLabel>
                     <FormControl>
                       <Textarea 
