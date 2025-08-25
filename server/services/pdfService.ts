@@ -15,12 +15,23 @@ export class PDFService {
         // Get approved freights for the driver in the period
         const freightsResult = await storage.getFreights();
         const allFreights = freightsResult.freights || [];
-        const freights = allFreights.filter(f => 
-          f.driverId === driverId && 
-          f.status === 'approved' && 
-          f.freightDate >= startDate && 
-          f.freightDate <= endDate
-        );
+        
+        console.log(`[PDF DEBUG] Driver ID: ${driverId}, Period: ${startDate} to ${endDate}`);
+        console.log(`[PDF DEBUG] Total freights found: ${allFreights.length}`);
+        
+        const freights = allFreights.filter(f => {
+          const freightDate = new Date(f.freightDate).toISOString().split('T')[0];
+          const matches = f.driverId === driverId && f.status === 'approved' && 
+                         freightDate >= startDate && freightDate <= endDate;
+          
+          if (f.driverId === driverId) {
+            console.log(`[PDF DEBUG] Freight ${f.freightNumber}: status=${f.status}, date=${freightDate}, matches=${matches}`);
+          }
+          
+          return matches;
+        });
+        
+        console.log(`[PDF DEBUG] Filtered freights: ${freights.length}`);
 
         // Get expenses for each freight
         const freightExpenses = await Promise.all(
@@ -180,11 +191,13 @@ export class PDFService {
         // Get approved freights in the period
         const freightsResult = await storage.getFreights();
         const allFreights = freightsResult.freights || [];
-        const freights = allFreights.filter(f => 
-          f.status === 'approved' && 
-          f.freightDate >= startDate && 
-          f.freightDate <= endDate
-        );
+        const freights = allFreights.filter(f => {
+          if (f.status !== 'approved') return false;
+          
+          // Convert dates to YYYY-MM-DD format for comparison
+          const freightDate = new Date(f.freightDate).toISOString().split('T')[0];
+          return freightDate >= startDate && freightDate <= endDate;
+        });
 
         // Get all expenses for the freights
         const allExpenses = [];
