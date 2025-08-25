@@ -186,6 +186,9 @@ export const freights = pgTable("freights", {
   totalValue: decimal("total_value", { precision: 10, scale: 2 }),
   origin: varchar("origin"),
   destination: varchar("destination"),
+  clientName: varchar("client_name"), // Nome do fazendeiro
+  farmName: varchar("farm_name"), // Nome da fazenda
+  transporterFee: decimal("transporter_fee", { precision: 10, scale: 2 }), // Taxa da transportadora
   routeId: integer("route_id").references(() => customRoutes.id),
   freightDate: date("freight_date"),
   status: varchar("status").default("pending"), // pending, approved, in_progress, completed, cancelled, rejected

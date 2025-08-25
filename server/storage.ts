@@ -778,6 +778,7 @@ export class DatabaseStorage implements IStorage {
       freightNumber,
       pricePerKm: freightData.pricePerKm ? freightData.pricePerKm.toString() : null,
       totalValue: freightData.totalValue ? freightData.totalValue.toString() : null,
+      transporterFee: freightData.transporterFee ? freightData.transporterFee.toString() : null,
     };
 
     const [freight] = await db.insert(freights).values(processedFreight).returning();

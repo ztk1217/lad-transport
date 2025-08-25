@@ -27,7 +27,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-// Enhanced schema for freight form with expenses
+// Enhanced schema for freight form with expenses and client info
 const freightFormSchema = z.object({
   driverId: z.number().min(1, "Selecione um motorista"),
   vehicleId: z.number().min(1, "Selecione um veículo"),
@@ -38,6 +38,9 @@ const freightFormSchema = z.object({
   totalValue: z.coerce.number().min(0, "Valor total é obrigatório"),
   origin: z.string().min(1, "Origem é obrigatória"),
   destination: z.string().min(1, "Destino é obrigatório"),
+  clientName: z.string().min(1, "Nome do fazendeiro é obrigatório"),
+  farmName: z.string().min(1, "Nome da fazenda é obrigatório"),
+  transporterFee: z.coerce.number().min(0, "Taxa da transportadora é obrigatória"),
   freightDate: z.string().min(1, "Data do frete é obrigatória"),
   hasInvoice: z.boolean().default(true),
   status: z.string().default("pending"),
@@ -93,6 +96,9 @@ export default function Freights() {
       totalValue: 0,
       origin: "",
       destination: "",
+      clientName: "",
+      farmName: "",
+      transporterFee: 0,
       freightDate: new Date().toISOString().split('T')[0],
       hasInvoice: true,
       status: "pending",
@@ -194,6 +200,9 @@ export default function Freights() {
         totalValue: data.totalValue.toString(),
         origin: data.origin,
         destination: data.destination,
+        clientName: data.clientName,
+        farmName: data.farmName,
+        transporterFee: data.transporterFee.toString(),
         freightDate: data.freightDate,
         hasInvoice: data.hasInvoice || true,
         status: data.status || "pending",
@@ -892,6 +901,55 @@ export default function Freights() {
                       <FormLabel>Destino</FormLabel>
                       <FormControl>
                         <Input placeholder="Cidade de destino" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="clientName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nome do Fazendeiro</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Nome do fazendeiro/cliente" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="farmName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nome da Fazenda</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Nome da fazenda" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="transporterFee"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Taxa da Transportadora</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="Ex: 100.00"
+                          {...field}
+                          value={field.value || ""}
+                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
