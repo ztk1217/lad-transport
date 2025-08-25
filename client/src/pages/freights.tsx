@@ -446,7 +446,8 @@ export default function Freights() {
       };
       
       // Preencher com as despesas existentes
-      expenses.forEach((expense: any) => {
+      if (Array.isArray(expenses)) {
+        expenses.forEach((expense: any) => {
         switch (expense.expenseType) {
           case 'fuel':
             expenseData.fuelExpense = parseFloat(expense.amount);
@@ -470,7 +471,8 @@ export default function Freights() {
             expenseData.otherExpenses = parseFloat(expense.amount);
             break;
         }
-      });
+        });
+      }
       
       // Se não foi aprovado, pode editar diretamente
       setEditingFreight(freight);
@@ -519,7 +521,8 @@ export default function Freights() {
         };
         
         // Preencher com as despesas existentes
-        expenses.forEach((expense: any) => {
+        if (Array.isArray(expenses)) {
+          expenses.forEach((expense: any) => {
           switch (expense.expenseType) {
             case 'fuel':
               expenseData.fuelExpense = parseFloat(expense.amount);
@@ -543,7 +546,8 @@ export default function Freights() {
               expenseData.otherExpenses = parseFloat(expense.amount);
               break;
           }
-        });
+          });
+        }
         
         form.reset({
           driverId: editingFreight.driverId || 0,
@@ -558,7 +562,7 @@ export default function Freights() {
           freightDate: editingFreight.freightDate || new Date().toISOString().split('T')[0],
           hasInvoice: editingFreight.hasInvoice || true,
           status: editingFreight.status,
-          notes: editingFreight.notes || "",
+          notes: editingFreight.notes || undefined,
           ...expenseData,
         });
         setShowEditDialog(false);
@@ -1406,8 +1410,8 @@ export default function Freights() {
             <p>
               Este frete já foi aprovado. Para editá-lo, é necessário fornecer a senha de administrador.
             </p>
-            <p className="text-sm text-gray-600">
-              Frete: <strong>{editingFreight?.freightNumber}</strong> - {editingFreight?.origin} → {editingFreight?.destination}
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              Frete: <strong>{editingFreight?.freightNumber}</strong> - Cliente: <strong>{editingFreight?.customer?.name}</strong>
             </p>
             <div>
               <label htmlFor="editAdminPassword" className="block text-sm font-medium mb-2">
