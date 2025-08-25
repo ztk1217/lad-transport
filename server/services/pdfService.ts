@@ -127,17 +127,17 @@ export class PDFService {
 
           // Table headers
           doc.fillColor('white')
-             .fontSize(9)
+             .fontSize(8)
              .font('Helvetica-Bold')
              .text('Data', 45, headerY + 8)
-             .text('Número', 85, headerY + 8)
-             .text('Cliente/Fazenda', 140, headerY + 8)
-             .text('Tipo', 240, headerY + 8)
-             .text('Km', 270, headerY + 8)
-             .text('Valor', 300, headerY + 8)
-             .text('Despesas', 360, headerY + 8)
-             .text('Líquido', 420, headerY + 8)
-             .text('NF', 480, headerY + 8);
+             .text('Nº', 80, headerY + 8)
+             .text('Cliente/Fazenda', 110, headerY + 8)
+             .text('Tipo', 220, headerY + 8)
+             .text('Km', 250, headerY + 8)
+             .text('Valor', 280, headerY + 8)
+             .text('Despesas', 330, headerY + 8)
+             .text('Líquido', 380, headerY + 8)
+             .text('NF', 430, headerY + 8);
 
           doc.y = headerY + 30;
 
@@ -148,36 +148,45 @@ export class PDFService {
             const netValue = freightValue - freight.totalExpenses;
             const currentY = doc.y;
             
+            // Calculate row height based on content
+            const hasExpenses = freight.expenses.length > 0;
+            const rowHeight = hasExpenses ? 60 : 35;
+            
             // Alternating row background
             const rowColor = rowIndex % 2 === 0 ? '#ffffff' : '#f8f9fa';
-            doc.rect(40, currentY, 515, 35)
+            doc.rect(40, currentY, 515, rowHeight)
                .fillAndStroke(rowColor, '#dee2e6');
 
             doc.fillColor('#333333')
-               .fontSize(8)
+               .fontSize(7)
                .font('Helvetica')
                .text(new Date(freight.freightDate || new Date()).toLocaleDateString('pt-BR'), 45, currentY + 5)
-               .text(freight.ladNumber || freight.freightNumber, 85, currentY + 5)
-               .text(freight.customer ? `${freight.customer.name}${freight.customer.address ? ` (${freight.customer.address})` : ''}` : '-', 140, currentY + 5)
-               .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 240, currentY + 5)
-               .text(`${freight.kilometers || 0} km`, 270, currentY + 5)
-               .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 300, currentY + 5)
-               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 360, currentY + 5)
-               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, currentY + 5)
-               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 480, currentY + 5);
+               .text(freight.ladNumber || freight.freightNumber, 80, currentY + 5)
+               .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 220, currentY + 5)
+               .text(`${freight.kilometers || 0}km`, 250, currentY + 5)
+               .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 280, currentY + 5)
+               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 330, currentY + 5)
+               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 380, currentY + 5)
+               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 430, currentY + 5);
+
+            // Customer/Farm name on second line
+            const customerText = freight.customer ? `${freight.customer.name}${freight.customer.address ? ` (${freight.customer.address})` : ''}` : '-';
+            doc.fontSize(6)
+               .fillColor('#555555')
+               .text(customerText, 45, currentY + 17, { width: 170 });
 
             // Show expenses breakdown
-            if (freight.expenses.length > 0) {
+            if (hasExpenses) {
               const expensesList = freight.expenses
                 .map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
                 .join(' • ');
               
-              doc.fontSize(7)
+              doc.fontSize(6)
                  .fillColor('#666666')
-                 .text(`Despesas: ${expensesList}`, 45, currentY + 20);
+                 .text(`Despesas: ${expensesList}`, 45, currentY + 35, { width: 470 });
             }
 
-            doc.y = currentY + 40;
+            doc.y = currentY + rowHeight + 5;
             rowIndex++;
           }
 
@@ -189,10 +198,10 @@ export class PDFService {
           doc.fillColor('white')
              .fontSize(10)
              .font('Helvetica-Bold')
-             .text('TOTAIS', 260, totalY + 8)
-             .text(`R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 320, totalY + 8)
-             .text(`R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 390, totalY + 8)
-             .text(`R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 450, totalY + 8);
+             .text('TOTAIS', 220, totalY + 8)
+             .text(`R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 280, totalY + 8)
+             .text(`R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 330, totalY + 8)
+             .text(`R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 380, totalY + 8);
 
           doc.y = totalY + 35;
 

@@ -133,6 +133,11 @@ The system manages six core entities:
 - **Authentic Revenue**: Monthly revenue combines delivered orders and approved freights for accurate financial tracking
 - **Clean UI Labels**: Replaced misleading comparison texts with descriptive subtitles (e.g., "Entregas concluídas", "Total do mês atual")
 - **Report Page Cleanup**: Removed all fake metrics from reports page, showing only real data or "Dados em desenvolvimento" for features not yet implemented
+- **Farm Display Enhancement**: Customer address (farm name) now appears in parentheses next to client names in freight listings and PDF reports for better route identification
+- **Auto-Date Assignment**: New freights automatically default to current date to prevent date discrepancies
+- **LAD Sequential Numbering**: Approved freights receive sequential LAD numbers (LAD-01, LAD-02, etc.) with automatic gap filling when freights are deleted
+- **Freight Edit Preservation**: Editing freights now preserves existing expense data instead of resetting to zero, improving workflow efficiency
+- **PDF Layout Optimization**: Driver settlement reports redesigned with proper spacing and multi-line layout to prevent text overlap and improve readability
 - **Dark/Light Theme System**: Complete dual theme implementation with orange primary color and context provider for theme management
 - **New Login Design**: Modern LAD TRANSPORTE branded login page with dark theme and orange accents
 - **User Management System**: Three-tier permission system (viewer, operator, admin) with admin panel for user creation and management

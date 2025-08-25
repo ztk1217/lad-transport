@@ -422,7 +422,7 @@ export default function Freights() {
     setShowCreateDialog(true);
   };
 
-  const handleEdit = (freight: FreightWithRelations) => {
+  const handleEdit = async (freight: FreightWithRelations) => {
     // Se o frete já foi aprovado, precisa de senha de admin
     if (freight.status === 'approved') {
       setEditingFreight(freight);
@@ -430,45 +430,148 @@ export default function Freights() {
       return;
     }
     
-    // Se não foi aprovado, pode editar diretamente
-    setEditingFreight(freight);
-    form.reset({
-      driverId: freight.driverId || 0,
-      vehicleId: freight.vehicleId || 0,
-      vehicleType: freight.vehicleType || "",
-      freightType: freight.freightType || "jbs",
-      kilometers: freight.kilometers,
-      pricePerKm: Number(freight.pricePerKm),
-      totalValue: Number(freight.totalValue),
-      customerId: freight.customerId || 0,
-      transporterFee: parseFloat(freight.transporterFee || "0"),
-      freightDate: freight.freightDate || new Date().toISOString().split('T')[0],
-      hasInvoice: freight.hasInvoice || true,
-      status: freight.status,
-      notes: freight.notes || "",
-    });
-    setShowCreateDialog(true);
+    // Buscar despesas existentes
+    try {
+      const expenses = await apiRequest("GET", `/api/freights/${freight.id}/expenses`);
+      
+      // Preparar dados das despesas para o formulário
+      const expenseData = {
+        fuelExpense: 0,
+        tollExpense: 0,
+        mechanicExpense: 0,
+        transportationExpense: 0,
+        tireShopExpense: 0,
+        carWashExpense: 0,
+        otherExpenses: 0,
+      };
+      
+      // Preencher com as despesas existentes
+      expenses.forEach((expense: any) => {
+        switch (expense.expenseType) {
+          case 'fuel':
+            expenseData.fuelExpense = parseFloat(expense.amount);
+            break;
+          case 'toll':
+            expenseData.tollExpense = parseFloat(expense.amount);
+            break;
+          case 'mechanic':
+            expenseData.mechanicExpense = parseFloat(expense.amount);
+            break;
+          case 'transportation':
+            expenseData.transportationExpense = parseFloat(expense.amount);
+            break;
+          case 'tire_shop':
+            expenseData.tireShopExpense = parseFloat(expense.amount);
+            break;
+          case 'car_wash':
+            expenseData.carWashExpense = parseFloat(expense.amount);
+            break;
+          case 'others':
+            expenseData.otherExpenses = parseFloat(expense.amount);
+            break;
+        }
+      });
+      
+      // Se não foi aprovado, pode editar diretamente
+      setEditingFreight(freight);
+      form.reset({
+        driverId: freight.driverId || 0,
+        vehicleId: freight.vehicleId || 0,
+        vehicleType: freight.vehicleType || "",
+        freightType: freight.freightType || "jbs",
+        kilometers: freight.kilometers,
+        pricePerKm: Number(freight.pricePerKm),
+        totalValue: Number(freight.totalValue),
+        customerId: freight.customerId || 0,
+        transporterFee: parseFloat(freight.transporterFee || "0"),
+        freightDate: freight.freightDate || new Date().toISOString().split('T')[0],
+        hasInvoice: freight.hasInvoice || true,
+        status: freight.status,
+        notes: freight.notes || "",
+        ...expenseData,
+      });
+      setShowCreateDialog(true);
+    } catch (error) {
+      console.error('Erro ao buscar despesas:', error);
+      toast({
+        title: "Erro",
+        description: "Erro ao carregar dados do frete",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleEditWithPassword = () => {
+  const handleEditWithPassword = async () => {
     if (editingFreight && editAdminPassword === "admin123") {
-      form.reset({
-        driverId: editingFreight.driverId || 0,
-        vehicleId: editingFreight.vehicleId || 0,
-        vehicleType: editingFreight.vehicleType || "",
-        freightType: editingFreight.freightType || "jbs",
-        kilometers: editingFreight.kilometers,
-        pricePerKm: Number(editingFreight.pricePerKm),
-        totalValue: Number(editingFreight.totalValue),
-        origin: editingFreight.origin!,
-        destination: editingFreight.destination!,
-        freightDate: editingFreight.freightDate!,
-        status: editingFreight.status,
-        notes: editingFreight.notes || "",
-      });
-      setShowEditDialog(false);
-      setEditAdminPassword("");
-      setShowCreateDialog(true);
+      try {
+        // Buscar despesas existentes
+        const expenses = await apiRequest("GET", `/api/freights/${editingFreight.id}/expenses`);
+        
+        // Preparar dados das despesas para o formulário
+        const expenseData = {
+          fuelExpense: 0,
+          tollExpense: 0,
+          mechanicExpense: 0,
+          transportationExpense: 0,
+          tireShopExpense: 0,
+          carWashExpense: 0,
+          otherExpenses: 0,
+        };
+        
+        // Preencher com as despesas existentes
+        expenses.forEach((expense: any) => {
+          switch (expense.expenseType) {
+            case 'fuel':
+              expenseData.fuelExpense = parseFloat(expense.amount);
+              break;
+            case 'toll':
+              expenseData.tollExpense = parseFloat(expense.amount);
+              break;
+            case 'mechanic':
+              expenseData.mechanicExpense = parseFloat(expense.amount);
+              break;
+            case 'transportation':
+              expenseData.transportationExpense = parseFloat(expense.amount);
+              break;
+            case 'tire_shop':
+              expenseData.tireShopExpense = parseFloat(expense.amount);
+              break;
+            case 'car_wash':
+              expenseData.carWashExpense = parseFloat(expense.amount);
+              break;
+            case 'others':
+              expenseData.otherExpenses = parseFloat(expense.amount);
+              break;
+          }
+        });
+        
+        form.reset({
+          driverId: editingFreight.driverId || 0,
+          vehicleId: editingFreight.vehicleId || 0,
+          vehicleType: editingFreight.vehicleType || "",
+          freightType: editingFreight.freightType || "jbs",
+          kilometers: editingFreight.kilometers,
+          pricePerKm: Number(editingFreight.pricePerKm),
+          totalValue: Number(editingFreight.totalValue),
+          customerId: editingFreight.customerId || 0,
+          transporterFee: parseFloat(editingFreight.transporterFee || "0"),
+          freightDate: editingFreight.freightDate || new Date().toISOString().split('T')[0],
+          hasInvoice: editingFreight.hasInvoice || true,
+          status: editingFreight.status,
+          notes: editingFreight.notes || "",
+          ...expenseData,
+        });
+        setShowEditDialog(false);
+        setEditAdminPassword("");
+        setShowCreateDialog(true);
+      } catch (error) {
+        console.error('Erro ao buscar despesas:', error);
+        toast({
+          title: "Erro",
+          description: "Erro ao carregar dados do frete",
+          variant: "destructive",
+        });
+      }
     } else {
       toast({
         title: "Erro",
