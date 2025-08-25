@@ -725,10 +725,12 @@ export class DatabaseStorage implements IStorage {
         freight: freights,
         driver: drivers,
         vehicle: vehicles,
+        customer: customers,
       })
       .from(freights)
       .leftJoin(drivers, eq(freights.driverId, drivers.id))
       .leftJoin(vehicles, eq(freights.vehicleId, vehicles.id))
+      .leftJoin(customers, eq(freights.customerId, customers.id))
       .orderBy(desc(freights.createdAt))
       .limit(limit)
       .offset(offset);
@@ -741,6 +743,7 @@ export class DatabaseStorage implements IStorage {
       ...row.freight,
       driver: row.driver || undefined,
       vehicle: row.vehicle || undefined,
+      customer: row.customer || undefined,
     }));
 
     return {

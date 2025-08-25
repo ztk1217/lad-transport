@@ -38,8 +38,7 @@ const freightFormSchema = z.object({
   totalValue: z.coerce.number().min(0, "Valor total é obrigatório"),
   origin: z.string().min(1, "Origem é obrigatória"),
   destination: z.string().min(1, "Destino é obrigatório"),
-  clientName: z.string().min(1, "Nome do fazendeiro é obrigatório"),
-  farmName: z.string().min(1, "Nome da fazenda é obrigatório"),
+  customerId: z.number().min(1, "Selecione um cliente"),
   transporterFee: z.coerce.number().min(0, "Taxa da transportadora é obrigatória"),
   freightDate: z.string().min(1, "Data do frete é obrigatória"),
   hasInvoice: z.boolean().default(true),
@@ -96,8 +95,7 @@ export default function Freights() {
       totalValue: 0,
       origin: "",
       destination: "",
-      clientName: "",
-      farmName: "",
+      customerId: 0,
       transporterFee: 0,
       freightDate: new Date().toISOString().split('T')[0],
       hasInvoice: true,
@@ -144,6 +142,11 @@ export default function Freights() {
 
   const { data: vehicles } = useQuery({
     queryKey: ["/api/vehicles"],
+    retry: false,
+  });
+
+  const { data: customers } = useQuery({
+    queryKey: ["/api/customers"],
     retry: false,
   });
 
@@ -200,8 +203,7 @@ export default function Freights() {
         totalValue: data.totalValue.toString(),
         origin: data.origin,
         destination: data.destination,
-        clientName: data.clientName,
-        farmName: data.farmName,
+        customerId: data.customerId || null,
         transporterFee: data.transporterFee.toString(),
         freightDate: data.freightDate,
         hasInvoice: data.hasInvoice || true,
@@ -593,6 +595,7 @@ export default function Freights() {
                   <TableRow>
                     <TableHead className="hidden md:table-cell">Número</TableHead>
                     <TableHead>Motorista</TableHead>
+                    <TableHead className="hidden sm:table-cell">Cliente</TableHead>
                     <TableHead className="hidden sm:table-cell">Veículo</TableHead>
                     <TableHead className="hidden lg:table-cell">Tipo Veículo</TableHead>
                     <TableHead>Rota</TableHead>
@@ -610,6 +613,9 @@ export default function Freights() {
                     <TableCell>
                       <div className="font-medium">{freight.driver?.name || "-"}</div>
                       <div className="text-xs text-gray-500 md:hidden">{freight.freightNumber}</div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      <div className="font-medium">{freight.customer?.name || "-"}</div>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">{freight.vehicle?.licensePlate || "-"}</TableCell>
                     <TableCell className="hidden lg:table-cell">
@@ -909,27 +915,24 @@ export default function Freights() {
 
                 <FormField
                   control={form.control}
-                  name="clientName"
+                  name="customerId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nome do Fazendeiro</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Nome do fazendeiro/cliente" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="farmName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nome da Fazenda</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Nome da fazenda" {...field} />
-                      </FormControl>
+                      <FormLabel>Cliente</FormLabel>
+                      <Select onValueChange={(value) => field.onChange(parseInt(value))} value={field.value?.toString()}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o cliente" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {customers?.map((customer: any) => (
+                            <SelectItem key={customer.id} value={customer.id.toString()}>
+                              {customer.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}

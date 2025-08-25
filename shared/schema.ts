@@ -186,8 +186,7 @@ export const freights = pgTable("freights", {
   totalValue: decimal("total_value", { precision: 10, scale: 2 }),
   origin: varchar("origin"),
   destination: varchar("destination"),
-  clientName: varchar("client_name"), // Nome do fazendeiro
-  farmName: varchar("farm_name"), // Nome da fazenda
+  customerId: integer("customer_id").references(() => customers.id), // Cliente selecionado
   transporterFee: decimal("transporter_fee", { precision: 10, scale: 2 }), // Taxa da transportadora
   routeId: integer("route_id").references(() => customRoutes.id),
   freightDate: date("freight_date"),
@@ -304,6 +303,10 @@ export const freightsRelations = relations(freights, ({ one, many }) => ({
   vehicle: one(vehicles, {
     fields: [freights.vehicleId],
     references: [vehicles.id],
+  }),
+  customer: one(customers, {
+    fields: [freights.customerId],
+    references: [customers.id],
   }),
   route: one(customRoutes, {
     fields: [freights.routeId],
@@ -457,6 +460,7 @@ export type OrderWithRelations = Order & {
 export type FreightWithRelations = Freight & {
   driver?: Driver;
   vehicle?: Vehicle;
+  customer?: Customer;
   route?: CustomRoute;
   expenses?: FreightExpense[];
 };
