@@ -175,27 +175,15 @@ export class PDFService {
                .fillColor('#555555')
                .text(customerText, 45, currentY + 17, { width: 170 });
 
-            // Show expenses breakdown including transportadora fee
-            if (hasExpenses || freight.transportadoraFee > 0) {
-              let expensesList = '';
+            // Show expenses breakdown (NOT including transportadora fee - that's company revenue)
+            if (hasExpenses) {
+              const expensesList = freight.expenses
+                .map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
+                .join(' • ');
               
-              if (freight.expenses?.length > 0) {
-                expensesList = freight.expenses
-                  .map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
-                  .join(' • ');
-              }
-              
-              // Add transportadora fee as expense
-              if (freight.transportadoraFee > 0) {
-                const transportadoraText = `Transportadora: R$ ${parseFloat(freight.transportadoraFee).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
-                expensesList = expensesList ? `${expensesList} • ${transportadoraText}` : transportadoraText;
-              }
-              
-              if (expensesList) {
-                doc.fontSize(6)
-                   .fillColor('#666666')
-                   .text(`Despesas: ${expensesList}`, 45, currentY + 35, { width: 470 });
-              }
+              doc.fontSize(6)
+                 .fillColor('#666666')
+                 .text(`Despesas: ${expensesList}`, 45, currentY + 35, { width: 470 });
             }
 
             doc.y = currentY + rowHeight + 5;

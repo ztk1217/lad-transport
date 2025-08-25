@@ -611,8 +611,9 @@ export class DatabaseStorage implements IStorage {
         )
       );
 
-    const [{ sum: freightRevenue }] = await db
-      .select({ sum: sql<number>`COALESCE(SUM(CAST(${freights.totalValue} AS DECIMAL)), 0)` })
+    // Use only transportadora fee as company revenue (profit)
+    const [{ sum: transportadoraRevenue }] = await db
+      .select({ sum: sql<number>`COALESCE(SUM(CAST(${freights.transporterFee} AS DECIMAL)), 0)` })
       .from(freights)
       .where(
         and(
@@ -621,7 +622,7 @@ export class DatabaseStorage implements IStorage {
         )
       );
 
-    const monthlyRevenue = (Number(orderRevenue) || 0) + (Number(freightRevenue) || 0);
+    const monthlyRevenue = (Number(orderRevenue) || 0) + (Number(transportadoraRevenue) || 0);
 
     console.log(`[DASHBOARD KPIs] Results: deliveries=${deliveriesToday}, inTransit=${inTransit}, pending=${pending}, revenue=${monthlyRevenue}`);
 
@@ -1286,7 +1287,7 @@ export class DatabaseStorage implements IStorage {
       db.execute(sql`
         SELECT 
           TO_CHAR(approved_at, 'YYYY-MM') as month,
-          SUM(COALESCE(total_value::numeric, 0)) as total_revenue
+          SUM(COALESCE(transporter_fee::numeric, 0)) as total_revenue
         FROM freights 
         WHERE status = 'approved' 
           AND approved_at IS NOT NULL
