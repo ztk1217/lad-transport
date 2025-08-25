@@ -44,7 +44,11 @@ export class PDFService {
 
         // Calculate totals
         const totalCredits = freightExpenses.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
-        const totalDebits = freightExpenses.reduce((sum, f) => sum + f.totalExpenses, 0);
+        const totalDebits = freightExpenses.reduce((sum, f) => {
+          const expenses = f.totalExpenses || 0;
+          const transportadoraFee = parseFloat(f.transportadoraFee || '0');
+          return sum + expenses + transportadoraFee;
+        }, 0);
         const netAmount = totalCredits - totalDebits;
 
         const doc = new PDFDocument({
@@ -145,7 +149,8 @@ export class PDFService {
           let rowIndex = 0;
           for (const freight of freightExpenses) {
             const freightValue = parseFloat(freight.totalValue || '0');
-            const netValue = freightValue - freight.totalExpenses;
+            const transportadoraFee = parseFloat(freight.transportadoraFee || '0');
+            const netValue = freightValue - freight.totalExpenses - transportadoraFee;
             const currentY = doc.y;
             
             // Calculate row height based on content
@@ -165,7 +170,7 @@ export class PDFService {
                .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 220, currentY + 5)
                .text(`${freight.kilometers || 0}km`, 250, currentY + 5)
                .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 280, currentY + 5)
-               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 330, currentY + 5)
+               .text(`R$ ${(freight.totalExpenses + transportadoraFee).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 330, currentY + 5)
                .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 380, currentY + 5)
                .text(freight.hasInvoice ? 'SIM' : 'NÃO', 430, currentY + 5);
 
@@ -175,15 +180,27 @@ export class PDFService {
                .fillColor('#555555')
                .text(customerText, 45, currentY + 17, { width: 170 });
 
-            // Show expenses breakdown (NOT including transportadora fee - that's company revenue)
-            if (hasExpenses) {
-              const expensesList = freight.expenses
-                .map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
-                .join(' • ');
+            // Show expenses breakdown INCLUDING transportadora fee as driver expense
+            if (hasExpenses || freight.transportadoraFee > 0) {
+              let expensesList = '';
               
-              doc.fontSize(6)
-                 .fillColor('#666666')
-                 .text(`Despesas: ${expensesList}`, 45, currentY + 35, { width: 470 });
+              if (freight.expenses?.length > 0) {
+                expensesList = freight.expenses
+                  .map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
+                  .join(' • ');
+              }
+              
+              // Add transportadora fee as driver expense (discount from freight value)
+              if (freight.transportadoraFee > 0) {
+                const transportadoraText = `Taxa Transportadora: R$ ${parseFloat(freight.transportadoraFee).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+                expensesList = expensesList ? `${expensesList} • ${transportadoraText}` : transportadoraText;
+              }
+              
+              if (expensesList) {
+                doc.fontSize(6)
+                   .fillColor('#666666')
+                   .text(`Despesas: ${expensesList}`, 45, currentY + 35, { width: 470 });
+              }
             }
 
             doc.y = currentY + rowHeight + 5;
@@ -278,16 +295,21 @@ export class PDFService {
           allExpenses.push(...expenses);
         }
 
-        // Calculate totals by freight type
+        // Calculate totals by freight type - showing total billed (freight value)
         const jbsFreights = freights.filter(f => f.freightType === 'jbs');
         const gadoMagroFreights = freights.filter(f => f.freightType === 'gado_magro');
 
-        const jbsRevenue = jbsFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
-        const gadoMagroRevenue = gadoMagroFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
-        const totalRevenue = jbsRevenue + gadoMagroRevenue;
+        const jbsTotalBilled = jbsFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
+        const gadoMagroTotalBilled = gadoMagroFreights.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
+        const totalBilled = jbsTotalBilled + gadoMagroTotalBilled;
+        
+        // Calculate transportadora fees (company profit from freights)
+        const jbsTransportadoraFees = jbsFreights.reduce((sum, f) => sum + parseFloat(f.transporterFee || '0'), 0);
+        const gadoMagroTransportadoraFees = gadoMagroFreights.reduce((sum, f) => sum + parseFloat(f.transporterFee || '0'), 0);
+        const totalTransportadoraFees = jbsTransportadoraFees + gadoMagroTransportadoraFees;
 
         const totalExpenses = allExpenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
-        const netProfit = totalRevenue - totalExpenses;
+        const netProfit = totalTransportadoraFees - totalExpenses; // Company profit minus operational expenses
 
         // Group expenses by category
         const expensesByCategory = allExpenses.reduce((acc, exp) => {
@@ -356,52 +378,71 @@ export class PDFService {
         doc.fillColor('#4caf50')
            .fontSize(10)
            .font('Helvetica-Bold')
-           .text('RECEITAS TOTAIS', 50, revenueY + 8);
+           .text('FATURAMENTO TOTAL', 50, revenueY + 8);
            
         doc.fillColor('#333333')
            .fontSize(14)
            .font('Helvetica-Bold')
-           .text(`R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 50, revenueY + 25);
+           .text(`R$ ${totalBilled.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 50, revenueY + 25);
            
         doc.fontSize(9)
            .font('Helvetica')
            .text(`${freights.length} frete(s) aprovado(s)`, 50, revenueY + 45);
 
-        // Expenses card
+        // Transportadora Fees (Company Revenue) card
         doc.rect(220, revenueY, 160, 60)
+           .fillAndStroke('#fff3e0', '#ff9800');
+        
+        doc.fillColor('#ff9800')
+           .fontSize(10)
+           .font('Helvetica-Bold')
+           .text('TAXAS TRANSPORTADORA', 230, revenueY + 8);
+           
+        doc.fillColor('#333333')
+           .fontSize(14)
+           .font('Helvetica-Bold')
+           .text(`R$ ${totalTransportadoraFees.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 230, revenueY + 25);
+           
+        doc.fontSize(9)
+           .font('Helvetica')
+           .text('Lucro direto dos fretes', 230, revenueY + 45);
+
+        // Expenses card
+        doc.rect(400, revenueY, 160, 60)
            .fillAndStroke('#ffebee', '#f44336');
         
         doc.fillColor('#f44336')
            .fontSize(10)
            .font('Helvetica-Bold')
-           .text('DESPESAS TOTAIS', 230, revenueY + 8);
+           .text('DESPESAS TOTAIS', 410, revenueY + 8);
            
         doc.fillColor('#333333')
            .fontSize(14)
            .font('Helvetica-Bold')
-           .text(`R$ ${totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 230, revenueY + 25);
+           .text(`R$ ${totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 410, revenueY + 25);
            
         doc.fontSize(9)
            .font('Helvetica')
-           .text('Despesas operacionais', 230, revenueY + 45);
+           .text('Despesas operacionais', 410, revenueY + 45);
 
-        // Profit card
-        doc.rect(400, revenueY, 155, 60)
+        // Net Profit summary card (centered below)
+        const profitY = revenueY + 80;
+        doc.rect(200, profitY, 200, 60)
            .fillAndStroke('#e3f2fd', '#2196f3');
         
         doc.fillColor('#2196f3')
            .fontSize(10)
            .font('Helvetica-Bold')
-           .text('LUCRO LÍQUIDO', 410, revenueY + 8);
+           .text('LUCRO LÍQUIDO FINAL', 210, profitY + 8);
            
         doc.fillColor('#333333')
-           .fontSize(14)
+           .fontSize(16)
            .font('Helvetica-Bold')
-           .text(`R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 410, revenueY + 25);
+           .text(`R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 210, profitY + 25);
            
         doc.fontSize(9)
            .font('Helvetica')
-           .text(`${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0'}% margem`, 410, revenueY + 45);
+           .text('Taxa Transp. - Despesas', 210, profitY + 45);
 
         doc.y = revenueY + 80;
 
