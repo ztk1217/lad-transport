@@ -1,39 +1,30 @@
 import PDFDocument from 'pdfkit';
-import { db } from '../db';
+import { storage } from '../storage';
 
 export class PDFService {
   async generateDriverSettlementReport(driverId: number, startDate: string, endDate: string): Promise<Buffer> {
     return new Promise(async (resolve, reject) => {
       try {
         // Get driver information
-        const driver = await db.selectFrom('drivers')
-          .selectAll()
-          .where('id', '=', driverId)
-          .executeTakeFirst();
+        const driver = await storage.getDriver(driverId);
 
         if (!driver) {
           throw new Error('Motorista não encontrado');
         }
 
         // Get approved freights for the driver in the period
-        const freights = await db.selectFrom('freights')
-          .leftJoin('vehicles', 'freights.vehicleId', 'vehicles.id')
-          .selectAll()
-          .where('freights.driverId', '=', driverId)
-          .where('freights.status', '=', 'approved')
-          .where('freights.freightDate', '>=', startDate)
-          .where('freights.freightDate', '<=', endDate)
-          .orderBy('freights.freightDate', 'asc')
-          .execute();
+        const allFreights = await storage.getFreights();
+        const freights = allFreights.filter(f => 
+          f.driverId === driverId && 
+          f.status === 'approved' && 
+          f.freightDate >= startDate && 
+          f.freightDate <= endDate
+        );
 
         // Get expenses for each freight
         const freightExpenses = await Promise.all(
           freights.map(async (freight) => {
-            const expenses = await db.selectFrom('freight_expenses')
-              .selectAll()
-              .where('freightId', '=', freight.id)
-              .execute();
-            
+            const expenses = await storage.getFreightExpenses(freight.id);
             const totalExpenses = expenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
             return { ...freight, expenses, totalExpenses };
           })
@@ -186,20 +177,19 @@ export class PDFService {
     return new Promise(async (resolve, reject) => {
       try {
         // Get approved freights in the period
-        const freights = await db.selectFrom('freights')
-          .leftJoin('drivers', 'freights.driverId', 'drivers.id')
-          .selectAll()
-          .where('freights.status', '=', 'approved')
-          .where('freights.freightDate', '>=', startDate)
-          .where('freights.freightDate', '<=', endDate)
-          .orderBy('freights.freightDate', 'asc')
-          .execute();
+        const allFreights = await storage.getFreights();
+        const freights = allFreights.filter(f => 
+          f.status === 'approved' && 
+          f.freightDate >= startDate && 
+          f.freightDate <= endDate
+        );
 
         // Get all expenses for the freights
-        const allExpenses = await db.selectFrom('freight_expenses')
-          .selectAll()
-          .where('freightId', 'in', freights.map(f => f.id))
-          .execute();
+        const allExpenses = [];
+        for (const freight of freights) {
+          const expenses = await storage.getFreightExpenses(freight.id);
+          allExpenses.push(...expenses);
+        }
 
         // Calculate totals by freight type
         const jbsFreights = freights.filter(f => f.freightType === 'jbs');
