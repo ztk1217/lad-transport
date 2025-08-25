@@ -93,7 +93,7 @@ export default function Freights() {
       totalValue: 0,
       customerId: 0,
       transporterFee: 0,
-      freightDate: new Date().toISOString().split('T')[0],
+      freightDate: new Date().toISOString().split('T')[0], // Data atual sempre
       hasInvoice: true,
       status: "pending",
       notes: "",
@@ -350,12 +350,14 @@ export default function Freights() {
         driverId: data.driverId || null,
         vehicleId: data.vehicleId || null,
         vehicleType: data.vehicleType,
+        freightType: data.freightType || "jbs",
         kilometers: data.kilometers,
         pricePerKm: data.pricePerKm.toString(),
         totalValue: data.totalValue.toString(),
-        origin: data.origin,
-        destination: data.destination,
+        customerId: data.customerId || null,
+        transporterFee: data.transporterFee.toString(),
         freightDate: data.freightDate,
+        hasInvoice: data.hasInvoice || true,
         status: data.status || "pending",
         notes: data.notes || null,
       };
@@ -398,14 +400,23 @@ export default function Freights() {
       driverId: 0,
       vehicleId: 0,
       vehicleType: "",
+      freightType: "jbs",
       kilometers: 0,
       pricePerKm: 0,
       totalValue: 0,
-      origin: "",
-      destination: "",
-      freightDate: new Date().toISOString().split('T')[0],
+      customerId: 0,
+      transporterFee: 0,
+      freightDate: new Date().toISOString().split('T')[0], // Data atual sempre
+      hasInvoice: true,
       status: "pending",
       notes: "",
+      fuelExpense: 0,
+      tollExpense: 0,
+      mechanicExpense: 0,
+      transportationExpense: 0,
+      tireShopExpense: 0,
+      carWashExpense: 0,
+      otherExpenses: 0,
     });
     setCalculatedPrice(null);
     setShowCreateDialog(true);
@@ -422,15 +433,17 @@ export default function Freights() {
     // Se não foi aprovado, pode editar diretamente
     setEditingFreight(freight);
     form.reset({
-      driverId: freight.driverId,
-      vehicleId: freight.vehicleId!,
-      vehicleType: freight.vehicleType!,
+      driverId: freight.driverId || 0,
+      vehicleId: freight.vehicleId || 0,
+      vehicleType: freight.vehicleType || "",
+      freightType: freight.freightType || "jbs",
       kilometers: freight.kilometers,
       pricePerKm: Number(freight.pricePerKm),
       totalValue: Number(freight.totalValue),
-      origin: freight.origin!,
-      destination: freight.destination!,
-      freightDate: freight.freightDate!,
+      customerId: freight.customerId || 0,
+      transporterFee: parseFloat(freight.transporterFee || "0"),
+      freightDate: freight.freightDate || new Date().toISOString().split('T')[0],
+      hasInvoice: freight.hasInvoice || true,
       status: freight.status,
       notes: freight.notes || "",
     });
@@ -440,9 +453,10 @@ export default function Freights() {
   const handleEditWithPassword = () => {
     if (editingFreight && editAdminPassword === "admin123") {
       form.reset({
-        driverId: editingFreight.driverId,
-        vehicleId: editingFreight.vehicleId!,
-        vehicleType: editingFreight.vehicleType!,
+        driverId: editingFreight.driverId || 0,
+        vehicleId: editingFreight.vehicleId || 0,
+        vehicleType: editingFreight.vehicleType || "",
+        freightType: editingFreight.freightType || "jbs",
         kilometers: editingFreight.kilometers,
         pricePerKm: Number(editingFreight.pricePerKm),
         totalValue: Number(editingFreight.totalValue),
@@ -616,7 +630,12 @@ export default function Freights() {
                       {VEHICLE_TYPES.find(vt => vt.value === freight.vehicleType)?.label || freight.vehicleType}
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium">{freight.customer?.name || "-"}</div>
+                      <div className="font-medium">
+                        {freight.customer?.name || "-"}
+                        {freight.customer?.address && (
+                          <span className="text-gray-600"> ({freight.customer.address})</span>
+                        )}
+                      </div>
                       <div className="text-xs text-gray-500 sm:hidden">{freight.vehicle?.licensePlate}</div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{freight.kilometers} km</TableCell>

@@ -20,7 +20,7 @@ export class PDFService {
         console.log(`[PDF DEBUG] Total freights found: ${allFreights.length}`);
         
         const freights = allFreights.filter(f => {
-          const freightDate = new Date(f.freightDate).toISOString().split('T')[0];
+          const freightDate = new Date(f.freightDate || new Date()).toISOString().split('T')[0];
           const matches = f.driverId === driverId && f.status === 'approved' && 
                          freightDate >= startDate && freightDate <= endDate;
           
@@ -156,9 +156,9 @@ export class PDFService {
             doc.fillColor('#333333')
                .fontSize(8)
                .font('Helvetica')
-               .text(new Date(freight.freightDate).toLocaleDateString('pt-BR'), 45, currentY + 5)
+               .text(new Date(freight.freightDate || new Date()).toLocaleDateString('pt-BR'), 45, currentY + 5)
                .text(freight.ladNumber || freight.freightNumber, 85, currentY + 5)
-               .text(freight.customer?.name || '-', 140, currentY + 5)
+               .text(freight.customer ? `${freight.customer.name}${freight.customer.address ? ` (${freight.customer.address})` : ''}` : '-', 140, currentY + 5)
                .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 240, currentY + 5)
                .text(`${freight.kilometers || 0} km`, 270, currentY + 5)
                .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 300, currentY + 5)
@@ -258,7 +258,7 @@ export class PDFService {
           if (f.status !== 'approved') return false;
           
           // Convert dates to YYYY-MM-DD format for comparison
-          const freightDate = new Date(f.freightDate).toISOString().split('T')[0];
+          const freightDate = new Date(f.freightDate || new Date()).toISOString().split('T')[0];
           return freightDate >= startDate && freightDate <= endDate;
         });
 
