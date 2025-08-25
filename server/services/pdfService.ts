@@ -49,134 +49,197 @@ export class PDFService {
 
         const doc = new PDFDocument({
           size: 'A4',
-          margins: { top: 50, bottom: 50, left: 50, right: 50 }
+          margins: { top: 40, bottom: 40, left: 40, right: 40 }
         });
         
         const buffers: Buffer[] = [];
         doc.on('data', buffers.push.bind(buffers));
         doc.on('end', () => resolve(Buffer.concat(buffers)));
 
-        // Header
+        // Configure timezone for Brazil
+        const now = new Date();
+        const brazilTime = now.toLocaleString('pt-BR', { 
+          timeZone: 'America/Sao_Paulo',
+          day: '2-digit',
+          month: '2-digit', 
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+
+        // Header with better spacing
         doc.fillColor('#ff6b35')
-           .fontSize(24)
+           .fontSize(28)
+           .font('Helvetica-Bold')
            .text('LAD TRANSPORTE', { align: 'center' });
         
+        doc.moveDown(0.5);
+        
         doc.fillColor('#333333')
-           .fontSize(18)
+           .fontSize(16)
+           .font('Helvetica-Bold')
            .text('RELATÓRIO DE ACERTO DE MOTORISTA', { align: 'center' });
         
-        doc.fontSize(12)
-           .text(`Período: ${new Date(startDate).toLocaleDateString('pt-BR')} a ${new Date(endDate).toLocaleDateString('pt-BR')}`, { align: 'center' });
+        doc.moveDown(0.3);
         
-        doc.moveDown(2);
+        doc.fontSize(11)
+           .font('Helvetica')
+           .text(`Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`, { align: 'center' });
+        
+        doc.fontSize(9)
+           .fillColor('#666666')
+           .text(`Gerado em: ${brazilTime}`, { align: 'center' });
+        
+        doc.moveDown(1.5);
 
-        // Driver Info
+        // Driver Info in a box
+        const startY = doc.y;
+        doc.rect(40, startY, 515, 80)
+           .fillAndStroke('#f8f9fa', '#dee2e6');
+        
         doc.fillColor('#ff6b35')
-           .fontSize(14)
-           .text('INFORMAÇÕES DO MOTORISTA', { underline: true });
+           .fontSize(12)
+           .font('Helvetica-Bold')
+           .text('INFORMAÇÕES DO MOTORISTA', 50, startY + 10);
         
         doc.fillColor('#333333')
-           .fontSize(10)
-           .text(`Nome: ${driver.name}`)
-           .text(`CPF: ${driver.document}`)
-           .text(`Telefone: ${driver.phone || 'Não informado'}`)
-           .text(`Data de Geração: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`);
+           .fontSize(11)
+           .font('Helvetica')
+           .text(`Nome: ${driver.name}`, 50, startY + 30)
+           .text(`CPF: ${driver.document}`, 50, startY + 45)
+           .text(`Telefone: ${driver.phone || 'Não informado'}`, 50, startY + 60);
         
-        doc.moveDown(1);
+        doc.y = startY + 90;
 
         if (freightExpenses.length > 0) {
           // Table header
           doc.fillColor('#ff6b35')
-             .fontSize(12)
-             .text('FRETES REALIZADOS', { underline: true });
+             .fontSize(14)
+             .font('Helvetica-Bold')
+             .text('FRETES REALIZADOS NO PERÍODO', { underline: true });
           
-          doc.moveDown(0.5);
+          doc.moveDown(0.8);
+
+          // Table header background
+          const headerY = doc.y;
+          doc.rect(40, headerY, 515, 25)
+             .fillAndStroke('#ff6b35', '#ff6b35');
 
           // Table headers
-          const startY = doc.y;
-          doc.fillColor('#333333')
-             .fontSize(8)
-             .text('Data', 50, startY)
-             .text('Frete', 90, startY)
-             .text('Rota', 160, startY)
-             .text('Tipo', 280, startY)
-             .text('Km', 320, startY)
-             .text('Valor Frete', 350, startY)
-             .text('Despesas', 420, startY)
-             .text('Líquido', 480, startY)
-             .text('NF', 530, startY);
+          doc.fillColor('white')
+             .fontSize(9)
+             .font('Helvetica-Bold')
+             .text('Data', 45, headerY + 8)
+             .text('Número do Frete', 85, headerY + 8)
+             .text('Rota', 180, headerY + 8)
+             .text('Tipo', 260, headerY + 8)
+             .text('Km', 290, headerY + 8)
+             .text('Valor Bruto', 320, headerY + 8)
+             .text('Despesas', 390, headerY + 8)
+             .text('Valor Líquido', 450, headerY + 8)
+             .text('NF', 520, headerY + 8);
 
-          // Line under headers
-          doc.moveTo(50, doc.y + 5)
-             .lineTo(550, doc.y + 5)
-             .stroke();
+          doc.y = headerY + 30;
 
-          doc.moveDown(0.5);
-
-          // Table rows
+          // Table rows with alternating colors
+          let rowIndex = 0;
           for (const freight of freightExpenses) {
             const freightValue = parseFloat(freight.totalValue || '0');
             const netValue = freightValue - freight.totalExpenses;
             const currentY = doc.y;
+            
+            // Alternating row background
+            const rowColor = rowIndex % 2 === 0 ? '#ffffff' : '#f8f9fa';
+            doc.rect(40, currentY, 515, 35)
+               .fillAndStroke(rowColor, '#dee2e6');
 
-            doc.fontSize(7)
-               .text(new Date(freight.freightDate).toLocaleDateString('pt-BR'), 50, currentY)
-               .text(freight.freightNumber, 90, currentY)
-               .text(`${freight.origin} → ${freight.destination}`, 160, currentY)
-               .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 280, currentY)
-               .text(`${freight.kilometers || 0}`, 320, currentY)
-               .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 350, currentY)
-               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, currentY)
-               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 480, currentY)
-               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 530, currentY);
+            doc.fillColor('#333333')
+               .fontSize(8)
+               .font('Helvetica')
+               .text(new Date(freight.freightDate).toLocaleDateString('pt-BR'), 45, currentY + 5)
+               .text(freight.freightNumber, 85, currentY + 5)
+               .text(`${freight.origin} → ${freight.destination}`, 180, currentY + 5)
+               .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 260, currentY + 5)
+               .text(`${freight.kilometers || 0} km`, 290, currentY + 5)
+               .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 320, currentY + 5)
+               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 390, currentY + 5)
+               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 450, currentY + 5)
+               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 520, currentY + 5);
 
-            doc.moveDown(0.3);
-
-            // Show expenses if any
+            // Show expenses breakdown
             if (freight.expenses.length > 0) {
-              doc.fontSize(6)
+              const expensesList = freight.expenses
+                .map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
+                .join(' • ');
+              
+              doc.fontSize(7)
                  .fillColor('#666666')
-                 .text(`Despesas: ${freight.expenses.map(exp => `${exp.expenseType}: R$ ${parseFloat(exp.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`).join(' | ')}`, 50, doc.y);
-              doc.moveDown(0.2);
+                 .text(`Despesas: ${expensesList}`, 45, currentY + 20);
             }
 
-            doc.fillColor('#333333');
+            doc.y = currentY + 40;
+            rowIndex++;
           }
 
-          // Total line
-          doc.moveTo(50, doc.y + 5)
-             .lineTo(550, doc.y + 5)
-             .stroke();
+          // Total section
+          const totalY = doc.y + 10;
+          doc.rect(40, totalY, 515, 25)
+             .fillAndStroke('#ff6b35', '#ff6b35');
 
-          doc.moveDown(0.5);
+          doc.fillColor('white')
+             .fontSize(10)
+             .font('Helvetica-Bold')
+             .text('TOTAIS', 260, totalY + 8)
+             .text(`R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 320, totalY + 8)
+             .text(`R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 390, totalY + 8)
+             .text(`R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 450, totalY + 8);
 
-          doc.fillColor('#ff6b35')
-             .fontSize(9)
-             .text('TOTAL GERAL', 280, doc.y)
-             .text(`R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 350, doc.y)
-             .text(`R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, doc.y)
-             .text(`R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 480, doc.y);
+          doc.y = totalY + 35;
 
         } else {
+          // No data message
+          const noDataY = doc.y;
+          doc.rect(40, noDataY, 515, 60)
+             .fillAndStroke('#f8f9fa', '#dee2e6');
+             
           doc.fillColor('#666666')
              .fontSize(12)
-             .text('Nenhum frete aprovado encontrado para o período selecionado.', { align: 'center' });
+             .font('Helvetica')
+             .text('Nenhum frete aprovado encontrado para o período selecionado.', 60, noDataY + 25);
+             
+          doc.y = noDataY + 70;
         }
 
-        doc.moveDown(2);
+        doc.moveDown(1);
 
-        // Summary
-        doc.fillColor('#ff6b35')
+        // Summary section with better formatting
+        const summaryY = doc.y;
+        doc.rect(40, summaryY, 515, 100)
+           .fillAndStroke('#e3f2fd', '#1976d2');
+
+        doc.fillColor('#1976d2')
            .fontSize(14)
-           .text('RESUMO FINANCEIRO', { underline: true });
-
-        doc.moveDown(0.5);
+           .font('Helvetica-Bold')
+           .text('RESUMO FINANCEIRO', 50, summaryY + 10);
 
         doc.fillColor('#333333')
+           .fontSize(12)
+           .font('Helvetica')
+           .text(`Total de Créditos (Fretes): R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 50, summaryY + 35)
+           .text(`${freightExpenses.length} frete(s) aprovado(s) no período`, 70, summaryY + 50);
+           
+        doc.text(`Total de Débitos (Despesas): R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 50, summaryY + 65);
+        
+        doc.fontSize(14)
+           .font('Helvetica-Bold')
+           .fillColor(netAmount >= 0 ? '#388e3c' : '#d32f2f')
+           .text(`VALOR LÍQUIDO: R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 50, summaryY + 80)
            .fontSize(10)
-           .text(`Total de Créditos: R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${freightExpenses.length} frete(s) aprovado(s))`)
-           .text(`Total de Débitos: R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (Despesas da viagem)`)
-           .text(`Valor Líquido a Receber: R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${netAmount >= 0 ? 'A receber' : 'Saldo devedor'})`);
+           .fillColor('#666666')
+           .font('Helvetica')
+           .text(`(${netAmount >= 0 ? 'A receber pelo motorista' : 'Saldo devedor'})`, 280, summaryY + 85);
+
+        doc.y = summaryY + 110;
 
         doc.end();
       } catch (error) {
@@ -225,116 +288,191 @@ export class PDFService {
 
         const doc = new PDFDocument({
           size: 'A4',
-          margins: { top: 50, bottom: 50, left: 50, right: 50 }
+          margins: { top: 40, bottom: 40, left: 40, right: 40 }
         });
         
         const buffers: Buffer[] = [];
         doc.on('data', buffers.push.bind(buffers));
         doc.on('end', () => resolve(Buffer.concat(buffers)));
 
+        // Configure timezone for Brazil
+        const now = new Date();
+        const brazilTime = now.toLocaleString('pt-BR', { 
+          timeZone: 'America/Sao_Paulo',
+          day: '2-digit',
+          month: '2-digit', 
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+
         // Header
         doc.fillColor('#ff6b35')
-           .fontSize(24)
+           .fontSize(28)
+           .font('Helvetica-Bold')
            .text('LAD TRANSPORTE', { align: 'center' });
         
+        doc.moveDown(0.5);
+        
         doc.fillColor('#333333')
-           .fontSize(18)
+           .fontSize(16)
+           .font('Helvetica-Bold')
            .text('RELATÓRIO FINANCEIRO GERENCIAL', { align: 'center' });
         
-        doc.fontSize(12)
-           .text(`Período: ${new Date(startDate).toLocaleDateString('pt-BR')} a ${new Date(endDate).toLocaleDateString('pt-BR')}`, { align: 'center' });
+        doc.moveDown(0.3);
         
-        doc.fontSize(10)
-           .text(`Gerado em: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`, { align: 'center' });
+        doc.fontSize(11)
+           .font('Helvetica')
+           .text(`Período: ${new Date(startDate).toLocaleDateString('pt-BR')} até ${new Date(endDate).toLocaleDateString('pt-BR')}`, { align: 'center' });
         
-        doc.moveDown(2);
+        doc.fontSize(9)
+           .fillColor('#666666')
+           .text(`Gerado em: ${brazilTime}`, { align: 'center' });
+        
+        doc.moveDown(1.5);
 
-        // Summary Cards
+        // Executive Summary in cards
         doc.fillColor('#ff6b35')
-           .fontSize(14)
+           .fontSize(16)
+           .font('Helvetica-Bold')
            .text('RESUMO EXECUTIVO', { underline: true });
 
-        doc.moveDown(0.5);
+        doc.moveDown(1);
 
-        doc.fillColor('#28a745')
-           .fontSize(12)
-           .text(`Receitas Totais: R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
-           .text(`${freights.length} frete(s) aprovado(s)`);
+        // Revenue card
+        const revenueY = doc.y;
+        doc.rect(40, revenueY, 160, 60)
+           .fillAndStroke('#e8f5e8', '#4caf50');
+        
+        doc.fillColor('#4caf50')
+           .fontSize(10)
+           .font('Helvetica-Bold')
+           .text('RECEITAS TOTAIS', 50, revenueY + 8);
+           
+        doc.fillColor('#333333')
+           .fontSize(14)
+           .font('Helvetica-Bold')
+           .text(`R$ ${totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 50, revenueY + 25);
+           
+        doc.fontSize(9)
+           .font('Helvetica')
+           .text(`${freights.length} frete(s) aprovado(s)`, 50, revenueY + 45);
 
-        doc.moveDown(0.5);
+        // Expenses card
+        doc.rect(220, revenueY, 160, 60)
+           .fillAndStroke('#ffebee', '#f44336');
+        
+        doc.fillColor('#f44336')
+           .fontSize(10)
+           .font('Helvetica-Bold')
+           .text('DESPESAS TOTAIS', 230, revenueY + 8);
+           
+        doc.fillColor('#333333')
+           .fontSize(14)
+           .font('Helvetica-Bold')
+           .text(`R$ ${totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 230, revenueY + 25);
+           
+        doc.fontSize(9)
+           .font('Helvetica')
+           .text('Despesas operacionais', 230, revenueY + 45);
 
-        doc.fillColor('#dc3545')
-           .fontSize(12)
-           .text(`Despesas Totais: R$ ${totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
-           .text('Despesas operacionais');
+        // Profit card
+        doc.rect(400, revenueY, 155, 60)
+           .fillAndStroke('#e3f2fd', '#2196f3');
+        
+        doc.fillColor('#2196f3')
+           .fontSize(10)
+           .font('Helvetica-Bold')
+           .text('LUCRO LÍQUIDO', 410, revenueY + 8);
+           
+        doc.fillColor('#333333')
+           .fontSize(14)
+           .font('Helvetica-Bold')
+           .text(`R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 410, revenueY + 25);
+           
+        doc.fontSize(9)
+           .font('Helvetica')
+           .text(`${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0'}% margem`, 410, revenueY + 45);
 
-        doc.moveDown(0.5);
-
-        doc.fillColor('#007bff')
-           .fontSize(12)
-           .text(`Lucro Líquido: R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)
-           .text(`${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0'}% margem`);
-
-        doc.moveDown(2);
+        doc.y = revenueY + 80;
 
         // Analysis by freight type
         doc.fillColor('#ff6b35')
            .fontSize(14)
+           .font('Helvetica-Bold')
            .text('ANÁLISE POR TIPO DE FRETE', { underline: true });
 
-        doc.moveDown(0.5);
+        doc.moveDown(0.8);
 
-        // Table headers
-        const startY = doc.y;
-        doc.fillColor('#333333')
-           .fontSize(10)
-           .text('Tipo de Frete', 50, startY)
-           .text('Quantidade', 150, startY)
-           .text('Receita Total', 220, startY)
-           .text('Receita Média', 320, startY)
-           .text('Participação', 420, startY);
+        // Table header
+        const tableY = doc.y;
+        doc.rect(40, tableY, 515, 25)
+           .fillAndStroke('#ff6b35', '#ff6b35');
 
-        doc.moveTo(50, doc.y + 5)
-           .lineTo(500, doc.y + 5)
-           .stroke();
+        doc.fillColor('white')
+           .fontSize(9)
+           .font('Helvetica-Bold')
+           .text('Tipo de Frete', 50, tableY + 8)
+           .text('Quantidade', 150, tableY + 8)
+           .text('Receita Total', 220, tableY + 8)
+           .text('Receita Média', 320, tableY + 8)
+           .text('Participação', 450, tableY + 8);
 
-        doc.moveDown(0.5);
+        doc.y = tableY + 30;
 
         // JBS row
-        doc.fontSize(9)
-           .text('JBS (Planilha)', 50, doc.y)
-           .text(`${jbsFreights.length}`, 150, doc.y)
-           .text(`R$ ${jbsRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, doc.y)
-           .text(`R$ ${jbsFreights.length > 0 ? (jbsRevenue / jbsFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, doc.y)
-           .text(`${totalRevenue > 0 ? ((jbsRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 420, doc.y);
-
-        doc.moveDown(0.3);
+        const jbsY = doc.y;
+        doc.rect(40, jbsY, 515, 20)
+           .fillAndStroke('#ffffff', '#dee2e6');
+           
+        doc.fillColor('#333333')
+           .fontSize(9)
+           .font('Helvetica')
+           .text('JBS (Planilha)', 50, jbsY + 6)
+           .text(`${jbsFreights.length}`, 150, jbsY + 6)
+           .text(`R$ ${jbsRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, jbsY + 6)
+           .text(`R$ ${jbsFreights.length > 0 ? (jbsRevenue / jbsFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, jbsY + 6)
+           .text(`${totalRevenue > 0 ? ((jbsRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 450, jbsY + 6);
 
         // Gado Magro row
-        doc.text('Gado Magro (Manual)', 50, doc.y)
-           .text(`${gadoMagroFreights.length}`, 150, doc.y)
-           .text(`R$ ${gadoMagroRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, doc.y)
-           .text(`R$ ${gadoMagroFreights.length > 0 ? (gadoMagroRevenue / gadoMagroFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, doc.y)
-           .text(`${totalRevenue > 0 ? ((gadoMagroRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 420, doc.y);
+        const gadoY = jbsY + 25;
+        doc.rect(40, gadoY, 515, 20)
+           .fillAndStroke('#f8f9fa', '#dee2e6');
+           
+        doc.fillColor('#333333')
+           .fontSize(9)
+           .font('Helvetica')
+           .text('Gado Magro (Manual)', 50, gadoY + 6)
+           .text(`${gadoMagroFreights.length}`, 150, gadoY + 6)
+           .text(`R$ ${gadoMagroRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, gadoY + 6)
+           .text(`R$ ${gadoMagroFreights.length > 0 ? (gadoMagroRevenue / gadoMagroFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, gadoY + 6)
+           .text(`${totalRevenue > 0 ? ((gadoMagroRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 450, gadoY + 6);
 
-        doc.moveDown(2);
+        doc.y = gadoY + 30;
 
         // Expenses by category
         if (Object.keys(expensesByCategory).length > 0) {
           doc.fillColor('#ff6b35')
              .fontSize(14)
+             .font('Helvetica-Bold')
              .text('DESPESAS POR CATEGORIA', { underline: true });
 
-          doc.moveDown(0.5);
+          doc.moveDown(0.8);
 
+          const expenseY = doc.y;
+          doc.rect(40, expenseY, 515, Object.keys(expensesByCategory).length * 20 + 10)
+             .fillAndStroke('#fff3e0', '#ff9800');
+
+          let currentExpenseY = expenseY + 10;
           Object.entries(expensesByCategory).forEach(([category, amount]) => {
             doc.fillColor('#333333')
                .fontSize(10)
-               .text(`${category}: R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${totalExpenses > 0 ? ((amount / totalExpenses) * 100).toFixed(1) : '0'}% do total)`);
-            doc.moveDown(0.2);
+               .font('Helvetica')
+               .text(`${category}: R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${totalExpenses > 0 ? ((amount / totalExpenses) * 100).toFixed(1) : '0'}% do total)`, 50, currentExpenseY);
+            currentExpenseY += 20;
           });
 
-          doc.moveDown(1);
+          doc.y = currentExpenseY + 10;
         }
 
         // Operational summary
