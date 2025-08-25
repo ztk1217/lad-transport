@@ -452,6 +452,7 @@ export default function Freights() {
         console.log('Processando despesas:', expenses.length);
         expenses.forEach((expense: any) => {
           console.log(`Processando despesa: ${expense.expenseType} = ${expense.amount}`);
+          console.log('Despesa completa:', expense);
           switch (expense.expenseType) {
             case 'fuel':
             case 'combustivel':
@@ -463,6 +464,7 @@ export default function Freights() {
               break;
             case 'mechanic':
             case 'mecanico':
+              console.log('✓ Mapeando mecânico:', expense.amount);
               expenseData.mechanicExpense = parseFloat(expense.amount);
               break;
             case 'transportation':
@@ -471,10 +473,12 @@ export default function Freights() {
               break;
             case 'tire_shop':
             case 'borracharia':
+              console.log('✓ Mapeando borracharia:', expense.amount);
               expenseData.tireShopExpense = parseFloat(expense.amount);
               break;
             case 'car_wash':
             case 'lavajato':
+              console.log('✓ Mapeando lava jato:', expense.amount);
               expenseData.carWashExpense = parseFloat(expense.amount);
               break;
             case 'others':
@@ -555,6 +559,7 @@ export default function Freights() {
                 break;
               case 'mechanic':
               case 'mecanico':
+                console.log('✓ Mapeando mecânico (aprovado):', expense.amount);
                 expenseData.mechanicExpense = parseFloat(expense.amount);
                 break;
               case 'transportation':
@@ -563,10 +568,12 @@ export default function Freights() {
                 break;
               case 'tire_shop':
               case 'borracharia':
+                console.log('✓ Mapeando borracharia (aprovado):', expense.amount);
                 expenseData.tireShopExpense = parseFloat(expense.amount);
                 break;
               case 'car_wash':
               case 'lavajato':
+                console.log('✓ Mapeando lava jato (aprovado):', expense.amount);
                 expenseData.carWashExpense = parseFloat(expense.amount);
                 break;
               case 'others':
