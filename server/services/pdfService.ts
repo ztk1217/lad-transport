@@ -13,7 +13,8 @@ export class PDFService {
         }
 
         // Get approved freights for the driver in the period
-        const allFreights = await storage.getFreights();
+        const freightsResult = await storage.getFreights();
+        const allFreights = freightsResult.freights || [];
         const freights = allFreights.filter(f => 
           f.driverId === driverId && 
           f.status === 'approved' && 
@@ -177,7 +178,8 @@ export class PDFService {
     return new Promise(async (resolve, reject) => {
       try {
         // Get approved freights in the period
-        const allFreights = await storage.getFreights();
+        const freightsResult = await storage.getFreights();
+        const allFreights = freightsResult.freights || [];
         const freights = allFreights.filter(f => 
           f.status === 'approved' && 
           f.freightDate >= startDate && 
