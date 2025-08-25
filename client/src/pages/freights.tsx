@@ -432,7 +432,9 @@ export default function Freights() {
     
     // Buscar despesas existentes
     try {
+      console.log(`Buscando despesas para frete ${freight.id}`);
       const expenses = await apiRequest("GET", `/api/freights/${freight.id}/expenses`);
+      console.log('Despesas recebidas:', expenses);
       
       // Preparar dados das despesas para o formulário
       const expenseData = {
@@ -447,32 +449,36 @@ export default function Freights() {
       
       // Preencher com as despesas existentes
       if (Array.isArray(expenses)) {
+        console.log('Processando despesas:', expenses.length);
         expenses.forEach((expense: any) => {
-        switch (expense.expenseType) {
-          case 'fuel':
-            expenseData.fuelExpense = parseFloat(expense.amount);
-            break;
-          case 'toll':
-            expenseData.tollExpense = parseFloat(expense.amount);
-            break;
-          case 'mechanic':
-            expenseData.mechanicExpense = parseFloat(expense.amount);
-            break;
-          case 'transportation':
-            expenseData.transportationExpense = parseFloat(expense.amount);
-            break;
-          case 'tire_shop':
-            expenseData.tireShopExpense = parseFloat(expense.amount);
-            break;
-          case 'car_wash':
-            expenseData.carWashExpense = parseFloat(expense.amount);
-            break;
-          case 'others':
-            expenseData.otherExpenses = parseFloat(expense.amount);
-            break;
-        }
+          console.log(`Processando despesa: ${expense.expenseType} = ${expense.amount}`);
+          switch (expense.expenseType) {
+            case 'fuel':
+              expenseData.fuelExpense = parseFloat(expense.amount);
+              break;
+            case 'toll':
+              expenseData.tollExpense = parseFloat(expense.amount);
+              break;
+            case 'mechanic':
+              expenseData.mechanicExpense = parseFloat(expense.amount);
+              break;
+            case 'transportation':
+              expenseData.transportationExpense = parseFloat(expense.amount);
+              break;
+            case 'tire_shop':
+              expenseData.tireShopExpense = parseFloat(expense.amount);
+              break;
+            case 'car_wash':
+              expenseData.carWashExpense = parseFloat(expense.amount);
+              break;
+            case 'others':
+              expenseData.otherExpenses = parseFloat(expense.amount);
+              break;
+          }
         });
       }
+      
+      console.log('Dados de despesas preparados:', expenseData);
       
       // Se não foi aprovado, pode editar diretamente
       setEditingFreight(freight);
@@ -507,7 +513,9 @@ export default function Freights() {
     if (editingFreight && editAdminPassword === "admin123") {
       try {
         // Buscar despesas existentes
+        console.log(`Buscando despesas para frete aprovado ${editingFreight.id}`);
         const expenses = await apiRequest("GET", `/api/freights/${editingFreight.id}/expenses`);
+        console.log('Despesas recebidas (frete aprovado):', expenses);
         
         // Preparar dados das despesas para o formulário
         const expenseData = {
@@ -522,32 +530,36 @@ export default function Freights() {
         
         // Preencher com as despesas existentes
         if (Array.isArray(expenses)) {
+          console.log('Processando despesas (frete aprovado):', expenses.length);
           expenses.forEach((expense: any) => {
-          switch (expense.expenseType) {
-            case 'fuel':
-              expenseData.fuelExpense = parseFloat(expense.amount);
-              break;
-            case 'toll':
-              expenseData.tollExpense = parseFloat(expense.amount);
-              break;
-            case 'mechanic':
-              expenseData.mechanicExpense = parseFloat(expense.amount);
-              break;
-            case 'transportation':
-              expenseData.transportationExpense = parseFloat(expense.amount);
-              break;
-            case 'tire_shop':
-              expenseData.tireShopExpense = parseFloat(expense.amount);
-              break;
-            case 'car_wash':
-              expenseData.carWashExpense = parseFloat(expense.amount);
-              break;
-            case 'others':
-              expenseData.otherExpenses = parseFloat(expense.amount);
-              break;
-          }
+            console.log(`Processando despesa: ${expense.expenseType} = ${expense.amount}`);
+            switch (expense.expenseType) {
+              case 'fuel':
+                expenseData.fuelExpense = parseFloat(expense.amount);
+                break;
+              case 'toll':
+                expenseData.tollExpense = parseFloat(expense.amount);
+                break;
+              case 'mechanic':
+                expenseData.mechanicExpense = parseFloat(expense.amount);
+                break;
+              case 'transportation':
+                expenseData.transportationExpense = parseFloat(expense.amount);
+                break;
+              case 'tire_shop':
+                expenseData.tireShopExpense = parseFloat(expense.amount);
+                break;
+              case 'car_wash':
+                expenseData.carWashExpense = parseFloat(expense.amount);
+                break;
+              case 'others':
+                expenseData.otherExpenses = parseFloat(expense.amount);
+                break;
+            }
           });
         }
+        
+        console.log('Dados de despesas preparados (frete aprovado):', expenseData);
         
         form.reset({
           driverId: editingFreight.driverId || 0,
