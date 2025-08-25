@@ -176,7 +176,8 @@ export const freightPrices = pgTable("freight_prices", {
 // Freight orders - enhanced with new fields
 export const freights = pgTable("freights", {
   id: serial("id").primaryKey(),
-  freightNumber: varchar("freight_number").unique().notNull(),
+  freightNumber: varchar("freight_number").unique(),
+  ladNumber: varchar("lad_number").unique(), // LAD-01, LAD-02, etc.
   freightType: varchar("freight_type").notNull().default("jbs"), // jbs, gado_magro
   driverId: integer("driver_id").references(() => drivers.id),
   vehicleId: integer("vehicle_id").references(() => vehicles.id),
@@ -184,8 +185,6 @@ export const freights = pgTable("freights", {
   kilometers: integer("kilometers").notNull(),
   pricePerKm: decimal("price_per_km", { precision: 10, scale: 2 }),
   totalValue: decimal("total_value", { precision: 10, scale: 2 }),
-  origin: varchar("origin"),
-  destination: varchar("destination"),
   customerId: integer("customer_id").references(() => customers.id), // Cliente selecionado
   transporterFee: decimal("transporter_fee", { precision: 10, scale: 2 }), // Taxa da transportadora
   routeId: integer("route_id").references(() => customRoutes.id),

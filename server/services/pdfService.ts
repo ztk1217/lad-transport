@@ -130,14 +130,14 @@ export class PDFService {
              .fontSize(9)
              .font('Helvetica-Bold')
              .text('Data', 45, headerY + 8)
-             .text('Número do Frete', 85, headerY + 8)
-             .text('Rota', 180, headerY + 8)
-             .text('Tipo', 260, headerY + 8)
-             .text('Km', 290, headerY + 8)
-             .text('Valor Bruto', 320, headerY + 8)
-             .text('Despesas', 390, headerY + 8)
-             .text('Valor Líquido', 450, headerY + 8)
-             .text('NF', 520, headerY + 8);
+             .text('Número', 85, headerY + 8)
+             .text('Cliente/Fazenda', 140, headerY + 8)
+             .text('Tipo', 240, headerY + 8)
+             .text('Km', 270, headerY + 8)
+             .text('Valor', 300, headerY + 8)
+             .text('Despesas', 360, headerY + 8)
+             .text('Líquido', 420, headerY + 8)
+             .text('NF', 480, headerY + 8);
 
           doc.y = headerY + 30;
 
@@ -157,14 +157,14 @@ export class PDFService {
                .fontSize(8)
                .font('Helvetica')
                .text(new Date(freight.freightDate).toLocaleDateString('pt-BR'), 45, currentY + 5)
-               .text(freight.freightNumber, 85, currentY + 5)
-               .text(`${freight.origin} → ${freight.destination}`, 180, currentY + 5)
-               .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 260, currentY + 5)
-               .text(`${freight.kilometers || 0} km`, 290, currentY + 5)
-               .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 320, currentY + 5)
-               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 390, currentY + 5)
-               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 450, currentY + 5)
-               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 520, currentY + 5);
+               .text(freight.ladNumber || freight.freightNumber, 85, currentY + 5)
+               .text(freight.customer?.name || '-', 140, currentY + 5)
+               .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 240, currentY + 5)
+               .text(`${freight.kilometers || 0} km`, 270, currentY + 5)
+               .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 300, currentY + 5)
+               .text(`R$ ${freight.totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 360, currentY + 5)
+               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, currentY + 5)
+               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 480, currentY + 5);
 
             // Show expenses breakdown
             if (freight.expenses.length > 0) {

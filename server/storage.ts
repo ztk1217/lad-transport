@@ -818,10 +818,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async approveFreight(id: number, approvedBy: string): Promise<Freight> {
+    // Find the next available LAD number
+    const ladNumber = await this.getNextLadNumber();
+    
     const [freight] = await db
       .update(freights)
       .set({
         status: "approved",
+        ladNumber,
         approvedAt: new Date(),
         approvedBy,
         updatedAt: new Date(),
@@ -829,6 +833,36 @@ export class DatabaseStorage implements IStorage {
       .where(eq(freights.id, id))
       .returning();
     return freight;
+  }
+
+  async getNextLadNumber(): Promise<string> {
+    // Get all existing LAD numbers to find gaps and next number
+    const existingLadNumbers = await db
+      .select({ ladNumber: freights.ladNumber })
+      .from(freights)
+      .where(and(
+        eq(freights.status, "approved"),
+        sql`${freights.ladNumber} IS NOT NULL`
+      ))
+      .orderBy(freights.ladNumber);
+
+    const usedNumbers = existingLadNumbers
+      .map(row => row.ladNumber)
+      .filter(Boolean)
+      .map(ladNumber => parseInt(ladNumber!.replace('LAD-', '')))
+      .sort((a, b) => a - b);
+
+    // Find the first gap or next number
+    let nextNumber = 1;
+    for (const num of usedNumbers) {
+      if (num === nextNumber) {
+        nextNumber++;
+      } else {
+        break;
+      }
+    }
+
+    return `LAD-${String(nextNumber).padStart(2, '0')}`;
   }
 
   async rejectFreight(id: number, rejectedBy: string): Promise<Freight> {

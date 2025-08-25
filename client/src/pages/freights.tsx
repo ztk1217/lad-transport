@@ -36,8 +36,6 @@ const freightFormSchema = z.object({
   kilometers: z.coerce.number().min(1, "Quilometragem deve ser maior que 0"),
   pricePerKm: z.coerce.number().min(0, "Preço por km é obrigatório"),
   totalValue: z.coerce.number().min(0, "Valor total é obrigatório"),
-  origin: z.string().min(1, "Origem é obrigatória"),
-  destination: z.string().min(1, "Destino é obrigatório"),
   customerId: z.number().min(1, "Selecione um cliente"),
   transporterFee: z.coerce.number().min(0, "Taxa da transportadora é obrigatória"),
   freightDate: z.string().min(1, "Data do frete é obrigatória"),
@@ -93,8 +91,6 @@ export default function Freights() {
       kilometers: 0,
       pricePerKm: 0,
       totalValue: 0,
-      origin: "",
-      destination: "",
       customerId: 0,
       transporterFee: 0,
       freightDate: new Date().toISOString().split('T')[0],
@@ -201,8 +197,6 @@ export default function Freights() {
         kilometers: data.kilometers,
         pricePerKm: data.pricePerKm.toString(),
         totalValue: data.totalValue.toString(),
-        origin: data.origin,
-        destination: data.destination,
         customerId: data.customerId || null,
         transporterFee: data.transporterFee.toString(),
         freightDate: data.freightDate,
@@ -595,10 +589,9 @@ export default function Freights() {
                   <TableRow>
                     <TableHead className="hidden md:table-cell">Número</TableHead>
                     <TableHead>Motorista</TableHead>
-                    <TableHead className="hidden sm:table-cell">Cliente</TableHead>
                     <TableHead className="hidden sm:table-cell">Veículo</TableHead>
                     <TableHead className="hidden lg:table-cell">Tipo Veículo</TableHead>
-                    <TableHead>Rota</TableHead>
+                    <TableHead>Cliente</TableHead>
                     <TableHead className="hidden md:table-cell">Km</TableHead>
                     <TableHead>Valor Total</TableHead>
                     <TableHead>Status</TableHead>
@@ -609,25 +602,21 @@ export default function Freights() {
               <TableBody>
                 {freights.map((freight: FreightWithRelations) => (
                   <TableRow key={freight.id}>
-                    <TableCell className="font-medium hidden md:table-cell">{freight.freightNumber}</TableCell>
+                    <TableCell className="font-medium hidden md:table-cell">
+                      {freight.ladNumber || freight.freightNumber}
+                    </TableCell>
                     <TableCell>
                       <div className="font-medium">{freight.driver?.name || "-"}</div>
-                      <div className="text-xs text-gray-500 md:hidden">{freight.freightNumber}</div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      <div className="font-medium">{freight.customer?.name || "-"}</div>
+                      <div className="text-xs text-gray-500 md:hidden">
+                        {freight.ladNumber || freight.freightNumber}
+                      </div>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">{freight.vehicle?.licensePlate || "-"}</TableCell>
                     <TableCell className="hidden lg:table-cell">
                       {VEHICLE_TYPES.find(vt => vt.value === freight.vehicleType)?.label || freight.vehicleType}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1 text-sm">
-                        <MapPin className="h-3 w-3" />
-                        <span className="truncate max-w-[100px] md:max-w-none">
-                          {freight.origin} → {freight.destination}
-                        </span>
-                      </div>
+                      <div className="font-medium">{freight.customer?.name || "-"}</div>
                       <div className="text-xs text-gray-500 sm:hidden">{freight.vehicle?.licensePlate}</div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{freight.kilometers} km</TableCell>
@@ -885,33 +874,7 @@ export default function Freights() {
                   </>
                 )}
 
-                <FormField
-                  control={form.control}
-                  name="origin"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Origem</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Cidade de origem" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
 
-                <FormField
-                  control={form.control}
-                  name="destination"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Destino</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Cidade de destino" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
 
                 <FormField
                   control={form.control}
