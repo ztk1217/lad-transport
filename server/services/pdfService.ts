@@ -309,10 +309,13 @@ export class PDFService {
         const totalTransportadoraFees = jbsTransportadoraFees + gadoMagroTransportadoraFees;
 
         // Get COMPANY expenses from expenses table (NOT freight expenses which are driver expenses)  
-        const companyExpenses = await storage.getExpenses();
+        const companyExpensesResult = await storage.getExpenses();
+        const companyExpenses = companyExpensesResult.expenses || [];
         const expensesByCategory: Record<string, number> = {};
         
-        for (const expense of companyExpenses) {
+        // Only process approved expenses
+        const approvedExpenses = companyExpenses.filter(exp => exp.status === 'approved');
+        for (const expense of approvedExpenses) {
           const category = expense.description || 'Outros';
           expensesByCategory[category] = (expensesByCategory[category] || 0) + parseFloat(expense.amount);
         }
