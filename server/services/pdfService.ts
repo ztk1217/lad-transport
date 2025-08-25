@@ -536,14 +536,14 @@ export class PDFService {
            .fontSize(10)
            .text('Indicadores de Performance:')
            .text(`• Total de Fretes: ${freights.length}`)
-           .text(`• Receita Média por Frete: R$ ${freights.length > 0 ? (totalRevenue / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`)
+           .text(`• Receita Média por Frete: R$ ${freights.length > 0 ? (totalBilled / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`)
            .text(`• Despesa Média por Frete: R$ ${freights.length > 0 ? (totalExpenses / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`);
 
         doc.moveDown(0.5);
 
         doc.text('Análise Financeira:')
-           .text(`• Margem de Lucro: ${totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(2) : '0'}%`)
-           .text(`• Índice de Despesas: ${totalRevenue > 0 ? ((totalExpenses / totalRevenue) * 100).toFixed(2) : '0'}%`)
+           .text(`• Margem de Lucro: ${totalTransportadoraFees > 0 ? ((netProfit / totalTransportadoraFees) * 100).toFixed(2) : '0'}%`)
+           .text(`• Índice de Despesas: ${totalTransportadoraFees > 0 ? ((totalExpenses / totalTransportadoraFees) * 100).toFixed(2) : '0'}%`)
            .text(`• ROI Operacional: ${totalExpenses > 0 ? ((netProfit / totalExpenses) * 100).toFixed(2) : '0'}%`);
 
         doc.end();
