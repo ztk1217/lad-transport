@@ -423,8 +423,12 @@ export default function Freights() {
   };
 
   const handleEdit = async (freight: FreightWithRelations) => {
+    console.log('=== INICIANDO EDIÇÃO ===');
+    console.log('Status do frete:', freight.status);
+    
     // Se o frete já foi aprovado, precisa de senha de admin
     if (freight.status === 'approved') {
+      console.log('Frete aprovado - abrindo dialog de senha');
       setEditingFreight(freight);
       setShowEditDialog(true);
       return;

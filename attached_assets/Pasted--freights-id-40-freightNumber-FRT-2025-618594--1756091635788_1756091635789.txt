@@ -1,0 +1,71 @@
+{
+    "freights": [
+        {
+            "id": 40,
+            "freightNumber": "FRT-2025-618594",
+            "ladNumber": "LAD-01",
+            "freightType": "gado_magro",
+            "driverId": 4,
+            "vehicleId": 9,
+            "vehicleType": "truck",
+            "kilometers": 160,
+            "pricePerKm": "8.44",
+            "totalValue": "1350.00",
+            "customerId": 3,
+            "transporterFee": "500.00",
+            "routeId": null,
+            "freightDate": "2025-08-24",
+            "status": "approved",
+            "hasInvoice": true,
+            "notes": null,
+            "approvedAt": "2025-08-25T02:57:08.000Z",
+            "approvedBy": "29700561",
+            "rejectedAt": null,
+            "rejectedBy": null,
+            "createdAt": "2025-08-25T02:57:01.035Z",
+            "updatedAt": "2025-08-25T03:13:34.830Z",
+            "driver": {
+                "id": 4,
+                "name": "marcos",
+                "document": "000.000.000-00",
+                "licenseNumber": "62212515000000",
+                "licenseCategory": "B",
+                "phone": "(11) 11111-1111",
+                "email": "alksndjn@odanjshb",
+                "address": "Rua Das Laranjeiras",
+                "city": "Mozarlândia",
+                "state": "GO",
+                "active": true,
+                "createdAt": "2025-07-28T22:42:50.435Z",
+                "updatedAt": "2025-07-28T22:42:50.435Z"
+            },
+            "vehicle": {
+                "id": 9,
+                "licensePlate": "NGU0099",
+                "model": "mt",
+                "brand": "mc",
+                "year": 2025,
+                "capacity": "15000.00",
+                "fuelType": "diesel",
+                "active": true,
+                "createdAt": "2025-07-28T22:44:11.345Z",
+                "updatedAt": "2025-07-28T22:44:11.345Z"
+            },
+            "customer": {
+                "id": 3,
+                "name": "MARCELO ROBEIRO NASCIMENTO",
+                "document": "",
+                "email": "",
+                "phone": "",
+                "address": "FAZ BABILONIA",
+                "city": "",
+                "state": "",
+                "zipCode": "",
+                "active": true,
+                "createdAt": "2025-08-25T01:42:51.289Z",
+                "updatedAt": "2025-08-25T01:54:17.073Z"
+            }
+        }
+    ],
+    "total": 1
+}
