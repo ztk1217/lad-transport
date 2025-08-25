@@ -170,9 +170,9 @@ export class PDFService {
                .text(freight.freightType === 'jbs' ? 'JBS' : 'G.Magro', 220, currentY + 5)
                .text(`${freight.kilometers || 0}km`, 250, currentY + 5)
                .text(`R$ ${freightValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 280, currentY + 5)
-               .text(`R$ ${(freight.totalExpenses + transportadoraFee).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 330, currentY + 5)
-               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 380, currentY + 5)
-               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 430, currentY + 5);
+               .text(`R$ ${(freight.totalExpenses + transportadoraFee).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 350, currentY + 5)
+               .text(`R$ ${netValue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, currentY + 5)
+               .text(freight.hasInvoice ? 'SIM' : 'NÃO', 480, currentY + 5);
 
             // Customer/Farm name on second line
             const customerText = freight.customer ? `${freight.customer.name}${freight.customer.address ? ` (${freight.customer.address})` : ''}` : '-';
@@ -215,10 +215,10 @@ export class PDFService {
           doc.fillColor('white')
              .fontSize(10)
              .font('Helvetica-Bold')
-             .text('TOTAIS', 220, totalY + 8)
+             .text('TOTAIS', 50, totalY + 8)
              .text(`R$ ${totalCredits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 280, totalY + 8)
-             .text(`R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 330, totalY + 8)
-             .text(`R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 380, totalY + 8);
+             .text(`R$ ${totalDebits.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 350, totalY + 8)
+             .text(`R$ ${netAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 420, totalY + 8);
 
           doc.y = totalY + 35;
 
