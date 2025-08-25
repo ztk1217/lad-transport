@@ -46,7 +46,7 @@ export class PDFService {
         const totalCredits = freightExpenses.reduce((sum, f) => sum + parseFloat(f.totalValue || '0'), 0);
         const totalDebits = freightExpenses.reduce((sum, f) => {
           const expenses = f.totalExpenses || 0;
-          const transportadoraFee = parseFloat(f.transportadoraFee || '0');
+          const transportadoraFee = parseFloat(f.transporterFee || '0');
           return sum + expenses + transportadoraFee;
         }, 0);
         const netAmount = totalCredits - totalDebits;
@@ -149,7 +149,7 @@ export class PDFService {
           let rowIndex = 0;
           for (const freight of freightExpenses) {
             const freightValue = parseFloat(freight.totalValue || '0');
-            const transportadoraFee = parseFloat(freight.transportadoraFee || '0');
+            const transportadoraFee = parseFloat(freight.transporterFee || '0');
             const netValue = freightValue - freight.totalExpenses - transportadoraFee;
             const currentY = doc.y;
             
@@ -181,7 +181,7 @@ export class PDFService {
                .text(customerText, 45, currentY + 17, { width: 170 });
 
             // Show expenses breakdown INCLUDING transportadora fee as driver expense
-            if (hasExpenses || freight.transportadoraFee > 0) {
+            if (hasExpenses || freight.transporterFee > 0) {
               let expensesList = '';
               
               if (freight.expenses?.length > 0) {
@@ -191,8 +191,8 @@ export class PDFService {
               }
               
               // Add transportadora fee as driver expense (discount from freight value)
-              if (freight.transportadoraFee > 0) {
-                const transportadoraText = `Taxa Transportadora: R$ ${parseFloat(freight.transportadoraFee).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+              if (freight.transporterFee > 0) {
+                const transportadoraText = `Taxa Transportadora: R$ ${parseFloat(freight.transporterFee).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
                 expensesList = expensesList ? `${expensesList} • ${transportadoraText}` : transportadoraText;
               }
               
@@ -480,9 +480,9 @@ export class PDFService {
            .font('Helvetica')
            .text('JBS (Planilha)', 50, jbsY + 6)
            .text(`${jbsFreights.length}`, 150, jbsY + 6)
-           .text(`R$ ${jbsRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, jbsY + 6)
-           .text(`R$ ${jbsFreights.length > 0 ? (jbsRevenue / jbsFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, jbsY + 6)
-           .text(`${totalRevenue > 0 ? ((jbsRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 450, jbsY + 6);
+           .text(`R$ ${jbsTotalBilled.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, jbsY + 6)
+           .text(`R$ ${jbsFreights.length > 0 ? (jbsTotalBilled / jbsFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, jbsY + 6)
+           .text(`${totalBilled > 0 ? ((jbsTotalBilled / totalBilled) * 100).toFixed(1) : '0'}%`, 450, jbsY + 6);
 
         // Gado Magro row
         const gadoY = jbsY + 25;
@@ -494,9 +494,9 @@ export class PDFService {
            .font('Helvetica')
            .text('Gado Magro (Manual)', 50, gadoY + 6)
            .text(`${gadoMagroFreights.length}`, 150, gadoY + 6)
-           .text(`R$ ${gadoMagroRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, gadoY + 6)
-           .text(`R$ ${gadoMagroFreights.length > 0 ? (gadoMagroRevenue / gadoMagroFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, gadoY + 6)
-           .text(`${totalRevenue > 0 ? ((gadoMagroRevenue / totalRevenue) * 100).toFixed(1) : '0'}%`, 450, gadoY + 6);
+           .text(`R$ ${gadoMagroTotalBilled.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 220, gadoY + 6)
+           .text(`R$ ${gadoMagroFreights.length > 0 ? (gadoMagroTotalBilled / gadoMagroFreights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`, 320, gadoY + 6)
+           .text(`${totalBilled > 0 ? ((gadoMagroTotalBilled / totalBilled) * 100).toFixed(1) : '0'}%`, 450, gadoY + 6);
 
         doc.y = gadoY + 30;
 
