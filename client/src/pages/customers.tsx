@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, Building, Edit, Download } from "lucide-react";
+import { Plus, Search, Building, Edit, Download, Trash2 } from "lucide-react";
 import { Customer, InsertCustomer, insertCustomerSchema } from "@shared/schema";
 import { BRAZILIAN_STATES } from "@/lib/constants";
 import { useForm } from "react-hook-form";
@@ -26,6 +26,8 @@ export default function Customers() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [customerToDelete, setCustomerToDelete] = useState<number | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -179,6 +181,33 @@ export default function Customers() {
     form.reset();
     setShowCreateDialog(true);
   };
+
+  const handleDeleteClick = (customerId: number) => {
+    setCustomerToDelete(customerId);
+    setShowDeleteDialog(true);
+  };
+
+  const deleteCustomerMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return await apiRequest("DELETE", `/api/customers/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      setShowDeleteDialog(false);
+      setCustomerToDelete(null);
+      toast({
+        title: "Sucesso",
+        description: "Cliente excluído com sucesso",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Erro",
+        description: "Falha ao excluir cliente: " + error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleExport = async () => {
     try {
@@ -369,8 +398,18 @@ export default function Customers() {
                               size="sm"
                               onClick={() => handleEdit(customer)}
                               className="text-primary hover:text-primary/80"
+                              title="Editar cliente"
                             >
                               <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteClick(customer.id)}
+                              className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                              title="Excluir cliente"
+                            >
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
                         </TableCell>
@@ -383,6 +422,36 @@ export default function Customers() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Delete Customer Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmar Exclusão</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <p>Tem certeza de que deseja excluir este cliente?</p>
+            <p className="text-sm text-gray-500 mt-2">
+              Esta ação não pode ser desfeita.
+            </p>
+          </div>
+          <div className="flex justify-end space-x-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteDialog(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => customerToDelete && deleteCustomerMutation.mutate(customerToDelete)}
+              disabled={deleteCustomerMutation.isPending}
+            >
+              {deleteCustomerMutation.isPending ? "Excluindo..." : "Excluir"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Create/Edit Customer Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>

@@ -110,6 +110,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteCustomer(id);
+      res.json({ message: "Customer deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting customer:", error);
+      res.status(500).json({ message: "Failed to delete customer" });
+    }
+  });
+
+  app.delete("/api/customers/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCustomer(id);
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting customer:", error);
@@ -725,6 +736,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching freight reports:", error);
       res.status(500).json({ message: "Failed to fetch freight reports" });
+    }
+  });
+
+  // Get freight expenses
+  app.get('/api/freights/:id/expenses', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid freight ID" });
+      }
+      
+      const expenses = await storage.getFreightExpenses(id);
+      res.json(expenses);
+    } catch (error) {
+      console.error("Error fetching freight expenses:", error);
+      res.status(500).json({ message: "Failed to fetch freight expenses" });
     }
   });
 

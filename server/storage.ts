@@ -195,6 +195,9 @@ export interface IStorage {
 
   // Freight Expenses operations
   getFreightExpenses(freightId: number): Promise<FreightExpense[]>;
+  
+  // Delete customer
+  deleteCustomer(id: number): Promise<void>;
   createFreightExpense(expense: InsertFreightExpense): Promise<FreightExpense>;
   updateFreightExpense(id: number, expense: Partial<InsertFreightExpense>): Promise<FreightExpense>;
   deleteFreightExpense(id: number): Promise<void>;
@@ -254,6 +257,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(customers.id, id))
       .returning();
     return updatedCustomer;
+  }
+
+  async deleteCustomer(id: number): Promise<void> {
+    await db.update(customers).set({ active: false }).where(eq(customers.id, id));
   }
 
   async deleteCustomer(id: number): Promise<void> {
