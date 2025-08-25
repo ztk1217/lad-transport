@@ -454,24 +454,31 @@ export default function Freights() {
           console.log(`Processando despesa: ${expense.expenseType} = ${expense.amount}`);
           switch (expense.expenseType) {
             case 'fuel':
+            case 'combustivel':
               expenseData.fuelExpense = parseFloat(expense.amount);
               break;
             case 'toll':
+            case 'pedagio':
               expenseData.tollExpense = parseFloat(expense.amount);
               break;
             case 'mechanic':
+            case 'mecanico':
               expenseData.mechanicExpense = parseFloat(expense.amount);
               break;
             case 'transportation':
+            case 'transporte':
               expenseData.transportationExpense = parseFloat(expense.amount);
               break;
             case 'tire_shop':
+            case 'borracharia':
               expenseData.tireShopExpense = parseFloat(expense.amount);
               break;
             case 'car_wash':
+            case 'lavajato':
               expenseData.carWashExpense = parseFloat(expense.amount);
               break;
             case 'others':
+            case 'outros':
               expenseData.otherExpenses = parseFloat(expense.amount);
               break;
           }
@@ -539,24 +546,31 @@ export default function Freights() {
             console.log(`Processando despesa: ${expense.expenseType} = ${expense.amount}`);
             switch (expense.expenseType) {
               case 'fuel':
+              case 'combustivel':
                 expenseData.fuelExpense = parseFloat(expense.amount);
                 break;
               case 'toll':
+              case 'pedagio':
                 expenseData.tollExpense = parseFloat(expense.amount);
                 break;
               case 'mechanic':
+              case 'mecanico':
                 expenseData.mechanicExpense = parseFloat(expense.amount);
                 break;
               case 'transportation':
+              case 'transporte':
                 expenseData.transportationExpense = parseFloat(expense.amount);
                 break;
               case 'tire_shop':
+              case 'borracharia':
                 expenseData.tireShopExpense = parseFloat(expense.amount);
                 break;
               case 'car_wash':
+              case 'lavajato':
                 expenseData.carWashExpense = parseFloat(expense.amount);
                 break;
               case 'others':
+              case 'outros':
                 expenseData.otherExpenses = parseFloat(expense.amount);
                 break;
             }
