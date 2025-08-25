@@ -479,6 +479,10 @@ export default function Freights() {
       }
       
       console.log('Dados de despesas preparados:', expenseData);
+      console.log('Resetando formulário com dados:', {
+        ...freight,
+        ...expenseData
+      });
       
       // Se não foi aprovado, pode editar diretamente
       setEditingFreight(freight);
@@ -560,6 +564,10 @@ export default function Freights() {
         }
         
         console.log('Dados de despesas preparados (frete aprovado):', expenseData);
+        console.log('Resetando formulário (frete aprovado) com dados:', {
+          ...editingFreight,
+          ...expenseData
+        });
         
         form.reset({
           driverId: editingFreight.driverId || 0,
