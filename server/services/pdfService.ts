@@ -308,14 +308,17 @@ export class PDFService {
         const gadoMagroTransportadoraFees = gadoMagroFreights.reduce((sum, f) => sum + parseFloat(f.transporterFee || '0'), 0);
         const totalTransportadoraFees = jbsTransportadoraFees + gadoMagroTransportadoraFees;
 
-        const totalExpenses = allExpenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
-        const netProfit = totalTransportadoraFees - totalExpenses; // Company profit minus operational expenses
-
-        // Group expenses by category
-        const expensesByCategory = allExpenses.reduce((acc, exp) => {
-          acc[exp.expenseType] = (acc[exp.expenseType] || 0) + parseFloat(exp.amount);
-          return acc;
-        }, {} as Record<string, number>);
+        // Get COMPANY expenses from expenses table (NOT freight expenses which are driver expenses)  
+        const companyExpenses = await storage.getExpenses();
+        const expensesByCategory: Record<string, number> = {};
+        
+        for (const expense of companyExpenses) {
+          const category = expense.description || 'Outros';
+          expensesByCategory[category] = (expensesByCategory[category] || 0) + parseFloat(expense.amount);
+        }
+        
+        const totalExpenses = Object.values(expensesByCategory).reduce((sum, amount) => sum + amount, 0);
+        const netProfit = totalTransportadoraFees - totalExpenses; // Company profit = transportadora fees minus COMPANY expenses
 
         const doc = new PDFDocument({
           size: 'A4',
@@ -425,28 +428,28 @@ export class PDFService {
            .font('Helvetica')
            .text('Despesas operacionais', 410, revenueY + 45);
 
-        // Net Profit summary card (centered below)
+        // Net Profit summary card (centered below with proper spacing)
         const profitY = revenueY + 80;
-        doc.rect(200, profitY, 200, 60)
+        doc.rect(180, profitY, 240, 70)
            .fillAndStroke('#e3f2fd', '#2196f3');
         
         doc.fillColor('#2196f3')
-           .fontSize(10)
+           .fontSize(12)
            .font('Helvetica-Bold')
-           .text('LUCRO LÍQUIDO FINAL', 210, profitY + 8);
+           .text('LUCRO LÍQUIDO FINAL', 200, profitY + 10);
            
         doc.fillColor('#333333')
-           .fontSize(16)
+           .fontSize(18)
            .font('Helvetica-Bold')
-           .text(`R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 210, profitY + 25);
+           .text(`R$ ${netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 200, profitY + 30);
            
-        doc.fontSize(9)
+        doc.fontSize(10)
            .font('Helvetica')
-           .text('Taxa Transp. - Despesas', 210, profitY + 45);
+           .text('Taxas Transportadora - Despesas LAD', 200, profitY + 55);
 
-        doc.y = revenueY + 80;
+        doc.y = profitY + 90;
 
-        // Analysis by freight type
+        // Analysis by freight type with better spacing
         doc.fillColor('#ff6b35')
            .fontSize(14)
            .font('Helvetica-Bold')
@@ -500,51 +503,78 @@ export class PDFService {
 
         doc.y = gadoY + 30;
 
-        // Expenses by category
+        // Company expenses section (only from expenses table)
         if (Object.keys(expensesByCategory).length > 0) {
           doc.fillColor('#ff6b35')
              .fontSize(14)
              .font('Helvetica-Bold')
-             .text('DESPESAS POR CATEGORIA', { underline: true });
+             .text('DESPESAS DA TRANSPORTADORA', { underline: true });
 
-          doc.moveDown(0.8);
+          doc.moveDown(1);
 
           const expenseY = doc.y;
-          doc.rect(40, expenseY, 515, Object.keys(expensesByCategory).length * 20 + 10)
+          doc.rect(40, expenseY, 515, Math.max(Object.keys(expensesByCategory).length * 25, 50) + 20)
              .fillAndStroke('#fff3e0', '#ff9800');
 
-          let currentExpenseY = expenseY + 10;
+          let currentExpenseY = expenseY + 15;
           Object.entries(expensesByCategory).forEach(([category, amount]) => {
             doc.fillColor('#333333')
-               .fontSize(10)
+               .fontSize(11)
                .font('Helvetica')
-               .text(`${category}: R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} (${totalExpenses > 0 ? ((amount / totalExpenses) * 100).toFixed(1) : '0'}% do total)`, 50, currentExpenseY);
-            currentExpenseY += 20;
+               .text(`• ${category}: R$ ${amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`, 50, currentExpenseY);
+            
+            doc.fontSize(9)
+               .fillColor('#666666')
+               .text(`(${totalExpenses > 0 ? ((amount / totalExpenses) * 100).toFixed(1) : '0'}% do total)`, 350, currentExpenseY);
+            
+            currentExpenseY += 25;
           });
 
-          doc.y = currentExpenseY + 10;
+          doc.y = currentExpenseY + 15;
+        } else {
+          doc.fillColor('#666666')
+             .fontSize(11)
+             .font('Helvetica')
+             .text('Nenhuma despesa da transportadora registrada no período.');
+          doc.moveDown(1);
         }
 
-        // Operational summary
+        // Operational summary with better spacing
         doc.fillColor('#ff6b35')
            .fontSize(14)
+           .font('Helvetica-Bold')
            .text('RESUMO OPERACIONAL', { underline: true });
 
-        doc.moveDown(0.5);
+        doc.moveDown(1);
 
+        // Key Performance Indicators
         doc.fillColor('#333333')
-           .fontSize(10)
-           .text('Indicadores de Performance:')
-           .text(`• Total de Fretes: ${freights.length}`)
-           .text(`• Receita Média por Frete: R$ ${freights.length > 0 ? (totalBilled / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`)
-           .text(`• Despesa Média por Frete: R$ ${freights.length > 0 ? (totalExpenses / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`);
+           .fontSize(12)
+           .font('Helvetica-Bold')
+           .text('Indicadores de Performance:');
+           
+        doc.moveDown(0.3);
+        
+        doc.fontSize(10)
+           .font('Helvetica')
+           .text(`• Total de Fretes Aprovados: ${freights.length}`)
+           .text(`• Faturamento Médio por Frete: R$ ${freights.length > 0 ? (totalBilled / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`)
+           .text(`• Taxa Média por Frete: R$ ${freights.length > 0 ? (totalTransportadoraFees / freights.length).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '0,00'}`);
 
-        doc.moveDown(0.5);
+        doc.moveDown(1);
 
-        doc.text('Análise Financeira:')
+        // Financial Analysis
+        doc.fontSize(12)
+           .font('Helvetica-Bold')
+           .text('Análise Financeira:');
+           
+        doc.moveDown(0.3);
+        
+        doc.fontSize(10)
+           .font('Helvetica')
            .text(`• Margem de Lucro: ${totalTransportadoraFees > 0 ? ((netProfit / totalTransportadoraFees) * 100).toFixed(2) : '0'}%`)
-           .text(`• Índice de Despesas: ${totalTransportadoraFees > 0 ? ((totalExpenses / totalTransportadoraFees) * 100).toFixed(2) : '0'}%`)
-           .text(`• ROI Operacional: ${totalExpenses > 0 ? ((netProfit / totalExpenses) * 100).toFixed(2) : '0'}%`);
+           .text(`• Eficiência Operacional: ${totalExpenses > 0 ? ((totalTransportadoraFees / totalExpenses) * 100).toFixed(2) : '∞'}%`)
+           .text(`• Rentabilidade: ${totalBilled > 0 ? ((totalTransportadoraFees / totalBilled) * 100).toFixed(2) : '0'}%`);
 
         doc.end();
       } catch (error) {
