@@ -34,7 +34,6 @@ export default function Drivers() {
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [driverToDelete, setDriverToDelete] = useState<Driver | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
   
   const { toast } = useToast();
   const { isAuthenticated, isLoading } = useAuth();
@@ -157,14 +156,13 @@ export default function Drivers() {
   });
 
   const deleteDriverMutation = useMutation({
-    mutationFn: async ({ id, adminPassword }: { id: number; adminPassword: string }) => {
-      await apiRequest("DELETE", `/api/drivers/${id}`, { adminPassword });
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/drivers/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/drivers"] });
       setShowDeleteDialog(false);
       setDriverToDelete(null);
-      setAdminPassword("");
       toast({
         title: "Sucesso",
         description: "Motorista excluído com sucesso!",
@@ -184,7 +182,7 @@ export default function Drivers() {
       }
       toast({
         title: "Erro",
-        description: error.message.includes("incorreta") ? "Senha de administrador incorreta" : "Falha ao excluir motorista. Tente novamente.",
+        description: "Falha ao excluir motorista. Tente novamente.",
         variant: "destructive",
       });
     },
@@ -231,11 +229,8 @@ export default function Drivers() {
   };  
 
   const confirmDelete = () => {
-    if (driverToDelete && adminPassword) {
-      deleteDriverMutation.mutate({ 
-        id: driverToDelete.id, 
-        adminPassword 
-      });
+    if (driverToDelete) {
+      deleteDriverMutation.mutate(driverToDelete.id);
     }
   };
 
@@ -654,25 +649,12 @@ export default function Drivers() {
             <p className="text-sm text-gray-600">
               Esta ação não pode ser desfeita.
             </p>
-            <div>
-              <label htmlFor="adminPassword" className="block text-sm font-medium mb-2">
-                Senha de Administrador:
-              </label>
-              <Input
-                id="adminPassword"
-                type="password"
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                placeholder="Digite a senha de administrador"
-              />
-            </div>
             <div className="flex justify-end space-x-4">
               <Button 
                 variant="outline" 
                 onClick={() => {
                   setShowDeleteDialog(false);
                   setDriverToDelete(null);
-                  setAdminPassword("");
                 }}
               >
                 Cancelar
@@ -680,7 +662,7 @@ export default function Drivers() {
               <Button 
                 variant="destructive"
                 onClick={confirmDelete}
-                disabled={!adminPassword || deleteDriverMutation.isPending}
+                disabled={deleteDriverMutation.isPending}
               >
                 {deleteDriverMutation.isPending ? "Excluindo..." : "Excluir"}
               </Button>

@@ -181,13 +181,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/drivers/:id", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const { adminPassword } = req.body;
-      
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
-      
-      if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
-        return res.status(403).json({ message: "Senha de administrador incorreta" });
-      }
       
       await storage.deleteDriver(id);
       res.json({ message: "Motorista excluído com sucesso" });
