@@ -36,10 +36,7 @@ export default function SettingsPage() {
   // Update master password mutation
   const updatePasswordMutation = useMutation({
     mutationFn: async (data: { currentPassword: string; newPassword: string }) => {
-      return await apiRequest('/api/settings/master-password', {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
+      return await apiRequest('PUT', '/api/settings/master-password', data);
     },
     onSuccess: () => {
       toast({
