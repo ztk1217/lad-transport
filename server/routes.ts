@@ -21,6 +21,17 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
 });
 
+// Helper function to get current master password
+async function getMasterPassword(): Promise<string> {
+  try {
+    const setting = await storage.getSystemSetting('master_password');
+    return setting?.value || 'admin123'; // Default fallback
+  } catch (error) {
+    console.error('Error fetching master password:', error);
+    return 'admin123'; // Default fallback
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
@@ -245,7 +256,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       const { adminPassword } = req.body;
       
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -662,7 +673,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       const { adminPassword } = req.body;
       
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -891,7 +902,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { adminPassword } = req.body;
       
       // Check admin password (use environment variable or hardcoded for now)
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -910,7 +921,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { adminPassword } = req.body;
       
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -931,7 +942,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { adminPassword } = req.body;
       
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -1024,7 +1035,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expenseId = parseInt(req.params.id);
       const { adminPassword } = req.body;
       
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -1043,7 +1054,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expenseId = parseInt(req.params.id);
       const { adminPassword } = req.body;
       
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -1062,7 +1073,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expenseId = parseInt(req.params.id);
       const { adminPassword } = req.body;
       
-      const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
+      const ADMIN_PASSWORD = await getMasterPassword();
       
       if (!adminPassword || adminPassword !== ADMIN_PASSWORD) {
         return res.status(403).json({ message: "Senha de administrador incorreta" });
@@ -1122,7 +1133,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { username, password } = req.body;
       
       // Check built-in admin first
-      if (username === 'admin' && password === 'admin123') {
+      const masterPassword = await getMasterPassword();
+      if (username === 'admin' && password === masterPassword) {
         res.json({ 
           token: 'admin-token-123',
           user: { username: 'admin', role: 'super_admin' }
@@ -1328,6 +1340,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error generating company financial report:', error);
       res.status(500).json({ message: 'Failed to generate company report' });
+    }
+  });
+
+  // System settings routes
+  app.get("/api/settings", isAuthenticated, async (req, res) => {
+    try {
+      const settings = await storage.getSystemSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching system settings:", error);
+      res.status(500).json({ message: "Failed to fetch system settings" });
+    }
+  });
+
+  app.put("/api/settings/master-password", isAuthenticated, async (req, res) => {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ message: "Current password and new password are required" });
+      }
+
+      if (newPassword.length < 6) {
+        return res.status(400).json({ message: "New password must be at least 6 characters long" });
+      }
+
+      // Get current master password setting
+      const currentSetting = await storage.getSystemSetting('master_password');
+      const currentMasterPassword = currentSetting?.value || 'admin123'; // Default if not set
+
+      // Verify current password
+      if (currentPassword !== currentMasterPassword) {
+        return res.status(401).json({ message: "Current password is incorrect" });
+      }
+
+      // Get user info for audit trail
+      const userId = req.user?.claims?.sub || 'unknown';
+      const user = await storage.getUser(userId);
+      const updatedBy = user?.firstName && user?.lastName 
+        ? `${user.firstName} ${user.lastName}` 
+        : user?.email || 'Unknown User';
+
+      // Update master password
+      await storage.updateSystemSetting('master_password', newPassword, updatedBy);
+
+      res.json({ message: "Master password updated successfully" });
+    } catch (error) {
+      console.error("Error updating master password:", error);
+      res.status(500).json({ message: "Failed to update master password" });
     }
   });
 

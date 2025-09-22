@@ -32,6 +32,7 @@ const navigation = [
   { name: 'Clientes', href: '/customers', icon: Building },
   { name: 'Importar Dados', href: '/import', icon: FolderInput },
   { name: 'Relatórios', href: '/reports', icon: ChartBar },
+  { name: 'Configurações', href: '/settings', icon: Settings },
 ];
 
 export default function Sidebar() {

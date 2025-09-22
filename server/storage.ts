@@ -13,6 +13,7 @@ import {
   expenses,
   customRoutes,
   freightExpenses,
+  systemSettings,
   type User,
   type UpsertUser,
   type Customer,
@@ -45,6 +46,8 @@ import {
   type InsertCustomRoute,
   type FreightExpense,
   type InsertFreightExpense,
+  type SystemSetting,
+  type InsertSystemSetting,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, like, and, count, sql, or, sum, gte, lte, ilike } from "drizzle-orm";
@@ -211,6 +214,12 @@ export interface IStorage {
   createAdminUser(userData: any): Promise<any>;
   updateAdminUserStatus(id: string, isActive: string): Promise<any>;
   deleteAdminUser(id: string): Promise<void>;
+
+  // System settings operations
+  getSystemSettings(): Promise<SystemSetting[]>;
+  getSystemSetting(key: string): Promise<SystemSetting | undefined>;
+  updateSystemSetting(key: string, value: string, updatedBy: string): Promise<SystemSetting>;
+  createSystemSetting(setting: InsertSystemSetting): Promise<SystemSetting>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1589,6 +1598,50 @@ export class DatabaseStorage implements IStorage {
       .from(freights)
       .where(and(...conditions))
       .orderBy(desc(freights.freightDate));
+  }
+
+  // System settings operations
+  async getSystemSettings(): Promise<SystemSetting[]> {
+    return await db.select().from(systemSettings).orderBy(desc(systemSettings.updatedAt));
+  }
+
+  async getSystemSetting(key: string): Promise<SystemSetting | undefined> {
+    const [setting] = await db.select().from(systemSettings).where(eq(systemSettings.key, key));
+    return setting;
+  }
+
+  async updateSystemSetting(key: string, value: string, updatedBy: string): Promise<SystemSetting> {
+    // Try to update existing setting first
+    const [updatedSetting] = await db
+      .update(systemSettings)
+      .set({ 
+        value,
+        updatedBy,
+        updatedAt: new Date() 
+      })
+      .where(eq(systemSettings.key, key))
+      .returning();
+
+    // If no setting exists, create one
+    if (!updatedSetting) {
+      const [newSetting] = await db
+        .insert(systemSettings)
+        .values({
+          key,
+          value,
+          updatedBy,
+          description: key === 'master_password' ? 'Senha master para operações administrativas' : null,
+        })
+        .returning();
+      return newSetting;
+    }
+
+    return updatedSetting;
+  }
+
+  async createSystemSetting(setting: InsertSystemSetting): Promise<SystemSetting> {
+    const [newSetting] = await db.insert(systemSettings).values(setting).returning();
+    return newSetting;
   }
 }
 
