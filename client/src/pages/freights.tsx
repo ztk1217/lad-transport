@@ -37,7 +37,17 @@ const freightFormSchema = z.object({
   pricePerKm: z.coerce.number().min(0, "Preço por km é obrigatório"),
   totalValue: z.coerce.number().min(0, "Valor total é obrigatório"),
   customerId: z.number().min(1, "Selecione um cliente"),
-  transporterFee: z.coerce.number().min(0, "Taxa da transportadora é obrigatória"),
+  transporterFee: z.coerce.number().min(0, "Taxa da transportadora é obrigatória").refine((value, ctx) => {
+    const freightType = ctx.parent?.freightType;
+    if (freightType === "jbs" && value > 100) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Para fretes JBS, a taxa deve ser uma porcentagem entre 0% e 100%",
+      });
+      return false;
+    }
+    return true;
+  }, "Taxa deve ser uma porcentagem válida para fretes JBS"),
   freightDate: z.string().min(1, "Data do frete é obrigatória"),
   hasInvoice: z.boolean().default(true),
   status: z.string().default("pending"),
@@ -189,6 +199,25 @@ export default function Freights() {
       console.log('[FRONTEND] Criando frete:', data);
       
       // Transform data to match backend schema (strings for decimal fields)
+      // Calculate transporter fee based on freight type
+      let finalTransporterFee = data.transporterFee;
+      if (data.freightType === "jbs") {
+        if (data.totalValue <= 0) {
+          // Guard against zero/invalid totals for JBS freights
+          toast({
+            title: "Erro de validação",
+            description: "Para fretes JBS, o valor total deve ser maior que zero para calcular a taxa em porcentagem.",
+            variant: "destructive",
+          });
+          return;
+        }
+        // For JBS freights, transporterFee is a percentage, calculate the actual amount
+        finalTransporterFee = (data.totalValue * data.transporterFee) / 100;
+        // Round to 2 decimal places to avoid floating point artifacts
+        finalTransporterFee = Number(finalTransporterFee.toFixed(2));
+        console.log(`💰 Taxa JBS calculada: ${data.transporterFee}% de ${data.totalValue} = R$ ${finalTransporterFee.toFixed(2)}`);
+      }
+
       const freightData = {
         driverId: data.driverId || null,
         vehicleId: data.vehicleId || null,
@@ -198,7 +227,7 @@ export default function Freights() {
         pricePerKm: data.pricePerKm.toString(),
         totalValue: data.totalValue.toString(),
         customerId: data.customerId || null,
-        transporterFee: data.transporterFee.toString(),
+        transporterFee: finalTransporterFee.toString(),
         freightDate: data.freightDate,
         hasInvoice: data.hasInvoice || true,
         status: data.status || "pending",
@@ -346,6 +375,25 @@ export default function Freights() {
 
   const updateFreightMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: FreightFormData }) => {
+      // Calculate transporter fee based on freight type
+      let finalTransporterFee = data.transporterFee;
+      if (data.freightType === "jbs") {
+        if (data.totalValue <= 0) {
+          // Guard against zero/invalid totals for JBS freights
+          toast({
+            title: "Erro de validação",
+            description: "Para fretes JBS, o valor total deve ser maior que zero para calcular a taxa em porcentagem.",
+            variant: "destructive",
+          });
+          return;
+        }
+        // For JBS freights, transporterFee is a percentage, calculate the actual amount
+        finalTransporterFee = (data.totalValue * data.transporterFee) / 100;
+        // Round to 2 decimal places to avoid floating point artifacts
+        finalTransporterFee = Number(finalTransporterFee.toFixed(2));
+        console.log(`💰 Taxa JBS atualizada: ${data.transporterFee}% de ${data.totalValue} = R$ ${finalTransporterFee.toFixed(2)}`);
+      }
+
       const freightData = {
         driverId: data.driverId || null,
         vehicleId: data.vehicleId || null,
@@ -355,7 +403,7 @@ export default function Freights() {
         pricePerKm: data.pricePerKm.toString(),
         totalValue: data.totalValue.toString(),
         customerId: data.customerId || null,
-        transporterFee: data.transporterFee.toString(),
+        transporterFee: finalTransporterFee.toString(),
         freightDate: data.freightDate,
         hasInvoice: data.hasInvoice || true,
         status: data.status || "pending",
@@ -501,6 +549,23 @@ export default function Freights() {
       
       // Se não foi aprovado, pode editar diretamente
       setEditingFreight(freight);
+      
+      // Calculate transporter fee display value based on freight type
+      let displayTransporterFee = parseFloat(freight.transporterFee || "0");
+      if (freight.freightType === "jbs") {
+        const totalValue = parseFloat(freight.totalValue || "0");
+        if (totalValue > 0) {
+          // For JBS freights, convert R$ amount back to percentage for display
+          const feeAmount = parseFloat(freight.transporterFee || "0");
+          displayTransporterFee = (feeAmount / totalValue) * 100;
+          console.log(`📊 Convertendo taxa JBS para edição: R$ ${feeAmount} de R$ ${totalValue} = ${displayTransporterFee.toFixed(1)}%`);
+        } else {
+          // If totalValue is zero, set displayTransporterFee to 0 to avoid misinterpretation
+          displayTransporterFee = 0;
+          console.log(`⚠️ Total zero para frete JBS - definindo taxa como 0%`);
+        }
+      }
+      
       form.reset({
         driverId: freight.driverId || 0,
         vehicleId: freight.vehicleId || 0,
@@ -510,7 +575,7 @@ export default function Freights() {
         pricePerKm: parseFloat(freight.pricePerKm || "0"),
         totalValue: parseFloat(freight.totalValue || "0"),
         customerId: freight.customerId || 0,
-        transporterFee: parseFloat(freight.transporterFee || "0"),
+        transporterFee: displayTransporterFee,
         freightDate: freight.freightDate || new Date().toISOString().split('T')[0],
         hasInvoice: freight.hasInvoice ?? true,
         status: freight.status || "pending",
@@ -594,6 +659,22 @@ export default function Freights() {
           ...expenseData
         });
         
+        // Calculate transporter fee display value based on freight type
+        let displayTransporterFee = parseFloat(editingFreight.transporterFee || "0");
+        if (editingFreight.freightType === "jbs") {
+          const totalValue = parseFloat(editingFreight.totalValue || "0");
+          if (totalValue > 0) {
+            // For JBS freights, convert R$ amount back to percentage for display
+            const feeAmount = parseFloat(editingFreight.transporterFee || "0");
+            displayTransporterFee = (feeAmount / totalValue) * 100;
+            console.log(`📊 Convertendo taxa JBS aprovado para edição: R$ ${feeAmount} de R$ ${totalValue} = ${displayTransporterFee.toFixed(1)}%`);
+          } else {
+            // If totalValue is zero, set displayTransporterFee to 0 to avoid misinterpretation
+            displayTransporterFee = 0;
+            console.log(`⚠️ Total zero para frete JBS aprovado - definindo taxa como 0%`);
+          }
+        }
+        
         form.reset({
           driverId: editingFreight.driverId || 0,
           vehicleId: editingFreight.vehicleId || 0,
@@ -603,7 +684,7 @@ export default function Freights() {
           pricePerKm: parseFloat(editingFreight.pricePerKm || "0"),
           totalValue: parseFloat(editingFreight.totalValue || "0"),
           customerId: editingFreight.customerId || 0,
-          transporterFee: parseFloat(editingFreight.transporterFee || "0"),
+          transporterFee: displayTransporterFee,
           freightDate: editingFreight.freightDate || new Date().toISOString().split('T')[0],
           hasInvoice: editingFreight.hasInvoice ?? true,
           status: editingFreight.status || "pending",
@@ -1077,18 +1158,36 @@ export default function Freights() {
                   name="transporterFee"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Taxa da Transportadora</FormLabel>
+                      <FormLabel>
+                        Taxa da Transportadora {watchedFreightType === "jbs" ? "(%)" : "(R$)"}
+                      </FormLabel>
                       <FormControl>
                         <Input
                           type="number"
-                          step="0.01"
-                          placeholder="Ex: 100.00"
+                          step={watchedFreightType === "jbs" ? "0.1" : "0.01"}
+                          placeholder={watchedFreightType === "jbs" ? "Ex: 5.0" : "Ex: 100.00"}
                           {...field}
                           value={field.value || ""}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                          onChange={(e) => {
+                            const value = parseFloat(e.target.value) || 0;
+                            field.onChange(value);
+                            
+                            // For JBS freights, auto-calculate fee based on percentage of total value
+                            if (watchedFreightType === "jbs" && calculatedPrice?.totalValue) {
+                              const totalValue = Number(calculatedPrice.totalValue);
+                              const feeAmount = (totalValue * value) / 100;
+                              // Store the calculated fee amount (this will be sent to backend)
+                              console.log(`💰 Taxa calculada: ${value}% de ${totalValue} = R$ ${feeAmount.toFixed(2)}`);
+                            }
+                          }}
                         />
                       </FormControl>
                       <FormMessage />
+                      {watchedFreightType === "jbs" && calculatedPrice?.totalValue && field.value > 0 && (
+                        <div className="text-sm text-green-600 mt-1">
+                          Valor da taxa: {CURRENCY_FORMAT.format((Number(calculatedPrice.totalValue) * field.value) / 100)}
+                        </div>
+                      )}
                     </FormItem>
                   )}
                 />
