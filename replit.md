@@ -37,9 +37,11 @@ The system manages six core entities:
 
 ### Authentication System
 - Replit OAuth integration for secure user authentication
-- Role-based access control with three user levels
+- Role-based access control with four user levels (viewer, operator, admin, super_admin)
 - Session persistence using PostgreSQL storage
 - Automatic session refresh and unauthorized request handling
+- Configurable master password system for administrative operations
+- Comprehensive user management interface with permission controls
 
 ### Order Management
 - Complete order lifecycle management from creation to delivery
@@ -153,6 +155,13 @@ The system manages six core entities:
 - **Enhanced PDF Reports**: Completely rewritten PDF service using Puppeteer with professional formatting, real database data integration, and comprehensive financial summaries
 - **Real-time Expense Processing**: Backend processes and stores expenses during freight creation, linking them automatically to freight records
 - **Conditional UI Logic**: Smart form fields that show/hide based on freight type selection, providing appropriate input methods for each freight category
+- **Advanced User Permission System**: Upgraded to four-tier permission system (Viewer, Operator, Admin, Super Admin) with comprehensive role-based access control
+- **Configurable Master Password**: Implemented system-wide configurable master password with secure storage in system_settings table and change audit trail
+- **Complete Settings Interface**: Created comprehensive Settings page with three functional tabs (Segurança, Usuários, Geral) for complete system administration
+- **Router Architecture Redesign**: Implemented PrivateRoute wrapper system for proper authentication handling and eliminated 404 errors on protected routes
+- **Enhanced User Management**: Full CRUD operations for user permissions with real-time role changes, master password validation, and detailed permission descriptions
+- **Advanced Settings APIs**: Complete backend implementation with GET/PUT endpoints for system settings, user management, and permission controls with proper validation
+- **Security Validation Framework**: Multi-layer security with master password requirements for critical operations and comprehensive permission checking
 
 ## Changelog
 - June 27, 2025. Initial setup
