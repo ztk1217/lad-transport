@@ -37,17 +37,7 @@ const freightFormSchema = z.object({
   pricePerKm: z.coerce.number().min(0, "Preço por km é obrigatório"),
   totalValue: z.coerce.number().min(0, "Valor total é obrigatório"),
   customerId: z.number().min(1, "Selecione um cliente"),
-  transporterFee: z.coerce.number().min(0, "Taxa da transportadora é obrigatória").refine((value, ctx) => {
-    const freightType = ctx.parent?.freightType;
-    if (freightType === "jbs" && value > 100) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Para fretes JBS, a taxa deve ser uma porcentagem entre 0% e 100%",
-      });
-      return false;
-    }
-    return true;
-  }, "Taxa deve ser uma porcentagem válida para fretes JBS"),
+  transporterFee: z.coerce.number().min(0, "Taxa da transportadora é obrigatória"),
   freightDate: z.string().min(1, "Data do frete é obrigatória"),
   hasInvoice: z.boolean().default(true),
   status: z.string().default("pending"),
@@ -202,6 +192,15 @@ export default function Freights() {
       // Calculate transporter fee based on freight type
       let finalTransporterFee = data.transporterFee;
       if (data.freightType === "jbs") {
+        // Validate percentage range for JBS freights
+        if (data.transporterFee > 100) {
+          toast({
+            title: "Erro de validação",
+            description: "Para fretes JBS, a taxa deve ser uma porcentagem entre 0% e 100%.",
+            variant: "destructive",
+          });
+          return;
+        }
         if (data.totalValue <= 0) {
           // Guard against zero/invalid totals for JBS freights
           toast({
@@ -378,6 +377,15 @@ export default function Freights() {
       // Calculate transporter fee based on freight type
       let finalTransporterFee = data.transporterFee;
       if (data.freightType === "jbs") {
+        // Validate percentage range for JBS freights
+        if (data.transporterFee > 100) {
+          toast({
+            title: "Erro de validação",
+            description: "Para fretes JBS, a taxa deve ser uma porcentagem entre 0% e 100%.",
+            variant: "destructive",
+          });
+          return;
+        }
         if (data.totalValue <= 0) {
           // Guard against zero/invalid totals for JBS freights
           toast({
