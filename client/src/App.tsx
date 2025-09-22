@@ -23,49 +23,54 @@ import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 import Sidebar from "@/components/layout/sidebar";
 
-function Router() {
+// Private route wrapper component
+function PrivateRoute({ component: Component }: { component: React.ComponentType }) {
   const { isAuthenticated, isLoading } = useAuth();
 
-  // Check if accessing admin routes
-  const currentPath = window.location.pathname;
-  if (currentPath === "/admin-login") {
-    return <AdminLogin />;
-  }
-  if (currentPath === "/admin") {
-    return <AdminPanel />;
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-screen">Loading...</div>;
   }
 
-  if (isLoading || !isAuthenticated) {
-    return (
-      <Switch>
-        <Route path="/" component={NewLanding} />
-        <Route path="/admin-login" component={AdminLogin} />
-        <Route component={NotFound} />
-      </Switch>
-    );
+  if (!isAuthenticated) {
+    window.location.href = "/admin-login";
+    return null;
   }
 
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar />
       <div className="flex-1 md:ml-64">
-        <Switch>
-          <Route path="/" component={Dashboard} />
-          <Route path="/tracking" component={Tracking} />
-          <Route path="/vehicles" component={Vehicles} />
-          <Route path="/drivers" component={Drivers} />
-          <Route path="/customers" component={Customers} />
-          <Route path="/freights" component={Freights} />
-          <Route path="/freight-prices" component={FreightPrices} />
-          <Route path="/freight-reports" component={FreightReports} />
-          <Route path="/expenses" component={Expenses} />
-          <Route path="/import" component={Import} />
-          <Route path="/reports" component={Reports} />
-          <Route path="/settings" component={Settings} />
-          <Route component={NotFound} />
-        </Switch>
+        <Component />
       </div>
     </div>
+  );
+}
+
+function Router() {
+  return (
+    <Switch>
+      {/* Public routes */}
+      <Route path="/admin-login" component={AdminLogin} />
+      <Route path="/login" component={AdminLogin} />
+      <Route path="/admin" component={AdminPanel} />
+      
+      {/* Private routes */}
+      <Route path="/" component={() => <PrivateRoute component={Dashboard} />} />
+      <Route path="/tracking" component={() => <PrivateRoute component={Tracking} />} />
+      <Route path="/vehicles" component={() => <PrivateRoute component={Vehicles} />} />
+      <Route path="/drivers" component={() => <PrivateRoute component={Drivers} />} />
+      <Route path="/customers" component={() => <PrivateRoute component={Customers} />} />
+      <Route path="/freights" component={() => <PrivateRoute component={Freights} />} />
+      <Route path="/freight-prices" component={() => <PrivateRoute component={FreightPrices} />} />
+      <Route path="/freight-reports" component={() => <PrivateRoute component={FreightReports} />} />
+      <Route path="/expenses" component={() => <PrivateRoute component={Expenses} />} />
+      <Route path="/import" component={() => <PrivateRoute component={Import} />} />
+      <Route path="/reports" component={() => <PrivateRoute component={Reports} />} />
+      <Route path="/settings" component={() => <PrivateRoute component={Settings} />} />
+      
+      {/* Landing for unauthenticated users */}
+      <Route component={NewLanding} />
+    </Switch>
   );
 }
 

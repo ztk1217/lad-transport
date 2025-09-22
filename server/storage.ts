@@ -76,6 +76,8 @@ export interface IStorage {
   // User operations (mandatory for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
+  updateUserRole(userId: string, role: string): Promise<User | null>;
 
   // Customer operations
   getCustomers(): Promise<Customer[]>;
@@ -242,6 +244,27 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async updateUserRole(userId: string, role: string): Promise<User | null> {
+    try {
+      const [updatedUser] = await db
+        .update(users)
+        .set({ 
+          role,
+          updatedAt: new Date()
+        })
+        .where(eq(users.id, userId))
+        .returning();
+      return updatedUser || null;
+    } catch (error) {
+      console.error('Error updating user role:', error);
+      return null;
+    }
   }
 
   // Customer operations

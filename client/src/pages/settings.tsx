@@ -4,10 +4,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Settings, Key, Shield, User } from "lucide-react";
+import { Settings, Key, Shield, User, Users, UserCog } from "lucide-react";
 
 interface SystemSetting {
   id: number;
@@ -18,7 +19,28 @@ interface SystemSetting {
   updatedAt: string;
 }
 
+interface User {
+  id: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  profileImageUrl?: string;
+  role: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function SimplePage() {
+  return (
+    <div className="p-6">
+      <h1>Settings Page Working!</h1>
+      <p>This is the settings page.</p>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
+  // Sistema de configurações do LAD Transporte
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -28,6 +50,11 @@ export default function SettingsPage() {
   // Fetch system settings
   const { data: settings = [], isLoading } = useQuery<SystemSetting[]>({
     queryKey: ['/api/settings'],
+  });
+
+  // Fetch users
+  const { data: users = [], isLoading: isLoadingUsers } = useQuery<User[]>({
+    queryKey: ['/api/users'],
   });
 
   // Get current master password setting
@@ -56,6 +83,38 @@ export default function SettingsPage() {
       });
     },
   });
+
+  // Update user role mutation
+  const updateUserRoleMutation = useMutation({
+    mutationFn: async (data: { userId: string; role: string; adminPassword: string }) => {
+      return await apiRequest('PUT', '/api/users/role', data);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Permissão atualizada",
+        description: "As permissões do usuário foram alteradas com sucesso.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erro ao alterar permissão",
+        description: error.message || "Erro interno do servidor",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleRoleChange = async (userId: string, newRole: string) => {
+    const password = prompt("Digite a senha master para confirmar a alteração de permissão:");
+    if (!password) return;
+
+    updateUserRoleMutation.mutate({
+      userId,
+      role: newRole,
+      adminPassword: password,
+    });
+  };
 
   const handlePasswordChange = (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,10 +159,14 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="security" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="security" className="flex items-center gap-2">
             <Shield className="h-4 w-4" />
             Segurança
+          </TabsTrigger>
+          <TabsTrigger value="users" className="flex items-center gap-2">
+            <User className="h-4 w-4" />
+            Usuários
           </TabsTrigger>
           <TabsTrigger value="general" className="flex items-center gap-2">
             <Settings className="h-4 w-4" />
@@ -184,6 +247,100 @@ export default function SettingsPage() {
                   {updatePasswordMutation.isPending ? "Salvando..." : "Alterar Senha Master"}
                 </Button>
               </form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="users" className="mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-orange-600" />
+                Gerenciamento de Usuários
+              </CardTitle>
+              <CardDescription>
+                Gerencie permissões e acesso dos usuários do sistema. Apenas administradores podem alterar permissões.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoadingUsers ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-600"></div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {users.length === 0 ? (
+                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                      Nenhum usuário encontrado.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {users.map((user) => (
+                        <div key={user.id} className="flex items-center justify-between p-4 border rounded-lg bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700">
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 bg-orange-100 dark:bg-orange-900 rounded-full flex items-center justify-center">
+                              <User className="h-5 w-5 text-orange-600" />
+                            </div>
+                            <div>
+                              <div className="font-medium text-gray-900 dark:text-white">
+                                {user.firstName && user.lastName 
+                                  ? `${user.firstName} ${user.lastName}` 
+                                  : user.email || 'Usuário sem nome'}
+                              </div>
+                              <div className="text-sm text-gray-500 dark:text-gray-400">
+                                {user.email}
+                              </div>
+                              <div className="text-xs text-gray-400 dark:text-gray-500">
+                                Criado em: {new Date(user.createdAt).toLocaleDateString('pt-BR')}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="text-sm">
+                              <Select 
+                                value={user.role} 
+                                onValueChange={(newRole) => handleRoleChange(user.id, newRole)}
+                                disabled={updateUserRoleMutation.isPending}
+                              >
+                                <SelectTrigger className="w-32">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="viewer">Visualizador</SelectItem>
+                                  <SelectItem value="operator">Operador</SelectItem>
+                                  <SelectItem value="admin">Admin</SelectItem>
+                                  <SelectItem value="super_admin">Super Admin</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400 w-20 text-center">
+                              {user.role === 'viewer' && 'Só visualiza'}
+                              {user.role === 'operator' && 'Operações'}
+                              {user.role === 'admin' && 'Administra'}
+                              {user.role === 'super_admin' && 'Super Admin'}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                    <div className="flex items-start gap-3">
+                      <UserCog className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5" />
+                      <div className="text-sm text-blue-800 dark:text-blue-200">
+                        <div className="font-medium mb-1">Níveis de Permissão:</div>
+                        <ul className="space-y-1 text-xs">
+                          <li><strong>Visualizador:</strong> Apenas visualização, sem edições</li>
+                          <li><strong>Operador:</strong> Pode criar e editar, mas não excluir</li>
+                          <li><strong>Admin:</strong> Controle total exceto gerenciamento de usuários</li>
+                          <li><strong>Super Admin:</strong> Controle total incluindo usuários e configurações</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

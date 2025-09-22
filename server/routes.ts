@@ -1392,6 +1392,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User management routes
+  app.get('/api/users', isAuthenticated, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      res.status(500).json({ message: 'Failed to fetch users' });
+    }
+  });
+
+  app.put('/api/users/role', isAuthenticated, async (req, res) => {
+    try {
+      const { userId, role, adminPassword } = req.body;
+
+      if (!userId || !role || !adminPassword) {
+        return res.status(400).json({ message: 'Missing required fields' });
+      }
+
+      // Verify admin password
+      const currentMasterPassword = await getMasterPassword();
+      if (adminPassword !== currentMasterPassword) {
+        return res.status(401).json({ message: 'Invalid admin password' });
+      }
+
+      // Validate role
+      const validRoles = ['viewer', 'operator', 'admin', 'super_admin'];
+      if (!validRoles.includes(role)) {
+        return res.status(400).json({ message: 'Invalid role' });
+      }
+
+      // Update user role
+      const updatedUser = await storage.updateUserRole(userId, role);
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      res.json({ message: 'User role updated successfully', user: updatedUser });
+    } catch (error) {
+      console.error('Error updating user role:', error);
+      res.status(500).json({ message: 'Failed to update user role' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
