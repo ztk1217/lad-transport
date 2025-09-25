@@ -50,9 +50,10 @@ export default function AdminDashboard() {
   const [newUserRole, setNewUserRole] = useState("viewer");
   const [adminPasswordForAction, setAdminPasswordForAction] = useState("");
 
-  // Check if user has admin privileges
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
-  const isSuperAdmin = user?.role === 'super_admin';
+  // Check if user has admin privileges  
+  const userRole = (user as any)?.role;
+  const isAdmin = userRole === 'admin' || userRole === 'super_admin';
+  const isSuperAdmin = userRole === 'super_admin';
 
   // Queries
   const { data: users = [], isLoading: usersLoading } = useQuery<User[]>({
@@ -69,7 +70,12 @@ export default function AdminDashboard() {
   const changePasswordMutation = useMutation({
     mutationFn: async (data: { currentPassword: string; newPassword: string }) => {
       const response = await apiRequest('PUT', '/api/settings/master-password', data);
-      return response.json();
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { message: text };
+      }
     },
     onSuccess: () => {
       toast({
@@ -93,7 +99,12 @@ export default function AdminDashboard() {
   const changeRoleMutation = useMutation({
     mutationFn: async (data: { userId: string; newRole: string; adminPassword: string }) => {
       const response = await apiRequest('PUT', '/api/users/role', data);
-      return response.json();
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { message: text };
+      }
     },
     onSuccess: () => {
       toast({
@@ -117,7 +128,12 @@ export default function AdminDashboard() {
   const createUserMutation = useMutation({
     mutationFn: async (data: { email: string; name: string; role: string; adminPassword: string }) => {
       const response = await apiRequest('POST', '/api/users', data);
-      return response.json();
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { message: text };
+      }
     },
     onSuccess: () => {
       toast({
@@ -143,7 +159,12 @@ export default function AdminDashboard() {
   const deleteUserMutation = useMutation({
     mutationFn: async (data: { userId: string; adminPassword: string }) => {
       const response = await apiRequest('DELETE', `/api/users/${data.userId}`, { adminPassword: data.adminPassword });
-      return response.json();
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { message: text };
+      }
     },
     onSuccess: () => {
       toast({
@@ -312,13 +333,13 @@ export default function AdminDashboard() {
               </div>
             </div>
             <div className="flex items-center space-x-4">
-              <Badge variant="outline" className={getRoleBadgeColor(user?.role || '')}>
-                {user?.role === 'super_admin' ? 'Super Admin' : 
-                 user?.role === 'admin' ? 'Admin' : 
-                 user?.role}
+              <Badge variant="outline" className={getRoleBadgeColor(userRole || '')}>
+                {userRole === 'super_admin' ? 'Super Admin' : 
+                 userRole === 'admin' ? 'Admin' : 
+                 userRole}
               </Badge>
               <span className="text-sm text-gray-600 dark:text-gray-400">
-                {user?.name || user?.email}
+                {(user as any)?.name || (user as any)?.email}
               </span>
               <Button 
                 variant="outline" 
@@ -494,7 +515,7 @@ export default function AdminDashboard() {
                               <p>Último acesso: {formatDate(userItem.last_login)}</p>
                             )}
                           </div>
-                          {(isSuperAdmin || (user?.role === 'admin' && userItem.role !== 'super_admin')) && userItem.id !== user?.id && (
+                          {(isSuperAdmin || (userRole === 'admin' && userItem.role !== 'super_admin')) && userItem.id !== (user as any)?.id && (
                             <div className="flex space-x-2">
                               <Dialog>
                                 <DialogTrigger asChild>

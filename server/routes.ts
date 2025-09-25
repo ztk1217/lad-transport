@@ -1405,34 +1405,137 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put('/api/users/role', isAuthenticated, async (req, res) => {
     try {
-      const { userId, role, adminPassword } = req.body;
+      const { userId, newRole, adminPassword } = req.body;
 
-      if (!userId || !role || !adminPassword) {
+      if (!userId || !newRole || !adminPassword) {
         return res.status(400).json({ message: 'Missing required fields' });
+      }
+
+      // Check if current user is admin
+      const currentUserId = req.user.claims.sub;
+      const currentUser = await storage.getUser(currentUserId);
+      
+      if (!currentUser || !['admin', 'super_admin'].includes(currentUser.role)) {
+        return res.status(403).json({ message: 'Access denied' });
       }
 
       // Verify admin password
       const currentMasterPassword = await getMasterPassword();
       if (adminPassword !== currentMasterPassword) {
-        return res.status(401).json({ message: 'Invalid admin password' });
+        return res.status(400).json({ message: 'Senha master incorreta' });
       }
 
+      // Validate role
+      const validRoles = ['viewer', 'operator', 'admin', 'super_admin'];
+      if (!validRoles.includes(newRole)) {
+        return res.status(400).json({ message: 'Invalid role' });
+      }
+
+      // Prevent non-super-admin from granting super_admin role
+      if (newRole === 'super_admin' && currentUser.role !== 'super_admin') {
+        return res.status(403).json({ message: 'Only super admin can grant super admin role' });
+      }
+
+      // Update user role
+      const updatedUser = await storage.updateUserRole(userId, newRole);
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      res.json(updatedUser);
+    } catch (error) {
+      console.error('Error updating user role:', error);
+      res.status(500).json({ message: 'Erro ao atualizar permissão' });
+    }
+  });
+
+  app.post('/api/users', isAuthenticated, async (req, res) => {
+    try {
+      // Check if user is super admin
+      const currentUserId = req.user.claims.sub;
+      const currentUser = await storage.getUser(currentUserId);
+      
+      if (!currentUser || currentUser.role !== 'super_admin') {
+        return res.status(403).json({ message: 'Only super admin can create users' });
+      }
+      
+      const { email, name, role, adminPassword } = req.body;
+      
+      if (!email || !name || !role || !adminPassword) {
+        return res.status(400).json({ message: 'Email, nome, função e senha master são obrigatórios' });
+      }
+      
+      // Validate master password
+      const masterPassword = await getMasterPassword();
+      if (adminPassword !== masterPassword) {
+        return res.status(400).json({ message: 'Senha master incorreta' });
+      }
+      
+      // Check if user already exists
+      const existingUsers = await storage.getAllUsers();
+      if (existingUsers.find((u: any) => u.email === email)) {
+        return res.status(400).json({ message: 'Usuário já existe' });
+      }
+      
       // Validate role
       const validRoles = ['viewer', 'operator', 'admin', 'super_admin'];
       if (!validRoles.includes(role)) {
         return res.status(400).json({ message: 'Invalid role' });
       }
-
-      // Update user role
-      const updatedUser = await storage.updateUserRole(userId, role);
-      if (!updatedUser) {
-        return res.status(404).json({ message: 'User not found' });
-      }
-
-      res.json({ message: 'User role updated successfully', user: updatedUser });
+      
+      const newUser = await storage.upsertUser({
+        id: `user-${Date.now()}`,
+        email,
+        firstName: name.split(' ')[0],
+        lastName: name.split(' ').slice(1).join(' ') || '',
+        role
+      });
+      
+      res.status(201).json(newUser);
     } catch (error) {
-      console.error('Error updating user role:', error);
-      res.status(500).json({ message: 'Failed to update user role' });
+      console.error('Error creating user:', error);
+      res.status(500).json({ message: 'Erro ao criar usuário' });
+    }
+  });
+
+  app.delete('/api/users/:id', isAuthenticated, async (req, res) => {
+    try {
+      // Check if user is super admin
+      const currentUserId = req.user.claims.sub;
+      const currentUser = await storage.getUser(currentUserId);
+      
+      if (!currentUser || currentUser.role !== 'super_admin') {
+        return res.status(403).json({ message: 'Only super admin can delete users' });
+      }
+      
+      const { id: targetUserId } = req.params;
+      const { adminPassword } = req.body;
+      
+      if (!adminPassword) {
+        return res.status(400).json({ message: 'Senha master é obrigatória' });
+      }
+      
+      // Validate master password
+      const masterPassword = await getMasterPassword();
+      if (adminPassword !== masterPassword) {
+        return res.status(400).json({ message: 'Senha master incorreta' });
+      }
+      
+      // Prevent deleting yourself
+      if (targetUserId === currentUserId) {
+        return res.status(400).json({ message: 'Cannot delete your own account' });
+      }
+      
+      // For now, we'll update the user to inactive status instead of deleting
+      // since there's no deleteUser method in the storage interface
+      const updatedUser = await storage.updateUserRole(targetUserId, 'inactive');
+      if (!updatedUser) {
+        return res.status(404).json({ message: 'Usuário não encontrado' });
+      }
+      res.json({ message: 'Usuário desativado com sucesso' });
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      res.status(500).json({ message: 'Erro ao remover usuário' });
     }
   });
 
