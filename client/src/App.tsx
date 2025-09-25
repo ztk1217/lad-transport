@@ -20,6 +20,7 @@ import Freights from "@/pages/freights";
 import FreightPrices from "@/pages/freight-prices";
 import FreightReports from "@/pages/freight-reports";
 import Settings from "@/pages/settings";
+import AdminDashboard from "@/pages/admin-dashboard";
 import NotFound from "@/pages/not-found";
 import Sidebar from "@/components/layout/sidebar";
 
@@ -53,6 +54,9 @@ function Router() {
       <Route path="/admin-login" component={AdminLogin} />
       <Route path="/login" component={AdminLogin} />
       <Route path="/admin" component={AdminPanel} />
+      
+      {/* Dedicated Admin Dashboard - separate from main menu */}
+      <Route path="/admin-dashboard" component={AdminDashboard} />
       
       {/* Private routes */}
       <Route path="/" component={() => <PrivateRoute component={Dashboard} />} />
