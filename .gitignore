@@ -1,6 +1,50 @@
-node_modules
-dist
-.DS_Store
+# Dependencies
+node_modules/
+npm-debug.log*
+
+# Production builds
+dist/
+build/
+release/
 server/public
-vite.config.ts.*
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# Logs
+logs/
+*.log
+
+# Database
+database.sqlite
+*.db
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+tmp/
+temp/
+
+# Backup files
+*.backup
+*.bak
 *.tar.gz
+
+# Development files
+.replit
+replit.nix
+.replit.lock
+
+# Vite config backups
+vite.config.ts.*
+
+# Test files
+coverage/
